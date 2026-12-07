@@ -14,3 +14,38 @@ r=await call('/admin/metrics/export',{kind:'events',preset:'custom',startDate:'2
 r=await call('/admin/metrics/overview',{preset:'custom',startDate:'2026-02-30',endDate:'2026-03-02'});assert.equal(r.code,400);
 ctx.readMetricsEvents=async()=>{throw Error('unavailable')};r=await call('/admin/metrics/overview',{preset:'24h'});assert.equal(r.code,503);assert(!r.body.summary);console.log('Route tests passed: PR midnight, session/export parity, invalid dates, unavailable data, auth middleware');
 })().catch(e=>{console.error(e);process.exit(1)});
+
+// Verify calendar presets include exactly N Puerto Rico dates, including today.
+const RealDate = Date;
+class FixedDate extends RealDate { constructor(...args) { super(...(args.length ? args : ['2026-12-08T03:30:00Z'])); } static now() { return new RealDate('2026-12-08T03:30:00Z').getTime(); } }
+const rangeCtx={Date:FixedDate}; vm.createContext(rangeCtx);
+vm.runInContext(source.slice(source.indexOf('function getMetricsRangeDefinition'),source.indexOf('function filterMetricsEventsByRange')),rangeCtx);
+for (const [preset, start] of [['7d','2026-12-01T04:00:00.000Z'],['30d','2026-11-08T04:00:00.000Z']]) {
+  assert.equal(rangeCtx.getMetricsRangeDefinition({preset}).startUtc.toISOString(),start);
+}
+
+// Verify manual reports require admin middleware and cron fails closed without a secret.
+const reportRoutes={}; const cronCtx={process:{env:{}},app:{get(p,...handlers){reportRoutes[p]=handlers},post(p,...handlers){reportRoutes[p]=handlers}},ensureAdminAuth:auth,console};
+vm.createContext(cronCtx);
+vm.runInContext(source.slice(source.indexOf('function ensureCronAuth'),source.indexOf('// Read visitor information bound directly')),cronCtx);
+assert.equal(reportRoutes['/session-report-now'][0],auth);
+assert.equal(reportRoutes['/session-report-date'][0],auth);
+let status; const denied={status(n){status=n;return this},json(){return this}};
+cronCtx.ensureCronAuth({get:()=>''},denied,()=>{throw Error('must reject missing secret')}); assert.equal(status,401);
+cronCtx.process.env.CRON_SECRET='test-secret'; let next=false;
+cronCtx.ensureCronAuth({get:()=> 'Bearer wrong'},denied,()=>{throw Error('must reject incorrect secret')}); assert.equal(status,401);
+cronCtx.ensureCronAuth({get:()=> 'Bearer test-secret'},denied,()=>{next=true}); assert(next);
+
+// Health must report the saved template, and never invent a default on a failed read.
+const healthRoutes={}; let savedSettings=null;
+const healthCtx={Date,Boolean,String,Number,Object,console,adminSystemHealthCache:{value:null,expiresAt:0},ADMIN_SYSTEM_HEALTH_TTL_MS:0,SESSION_SHEET_ID:'sheet',PENDING_FOLDER_ID:'pending',APPROVED_FOLDER_ID:'approved',appEnabled:true,appSettings:{activeTemplateId:'stale'},readSettingsFromSheet:async()=>savedSettings,drive:{files:{get:async()=>({})}},sheets:{spreadsheets:{values:{get:async()=>({})}}},getFolderCountForHealth:async()=>1,ensureAdminAuth:auth,app:{get(p,mw,fn){assert.equal(mw,auth);healthRoutes[p]=fn}}};
+vm.createContext(healthCtx);
+vm.runInContext(source.slice(source.indexOf("app.get('/admin/system-health'"),source.indexOf("app.get('/admin/approved-list'")),healthCtx);
+(async()=>{
+  const res={json(v){this.body=v;return this},status(){return this}};
+  await healthRoutes['/admin/system-health']({},res); assert.equal(res.body.health.settingsVerified,false); assert.equal(res.body.health.activeTemplateId,null);
+  savedSettings={settingsPatch:{activeTemplateId:'15'},serverStatus:true};
+  await healthRoutes['/admin/system-health']({},res); assert.equal(res.body.health.settingsVerified,true); assert.equal(res.body.health.activeTemplateId,'15');
+  savedSettings={settingsPatch:{activeTemplateId:''},serverStatus:true};
+  await healthRoutes['/admin/system-health']({},res); assert.equal(res.body.health.settingsVerified,true); assert.equal(res.body.health.activeTemplateId,'');
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -6465,8 +6465,8 @@
   .metrics-chart-col { cursor: pointer; border-radius: .5rem; transition: background-color .18s ease; }
   .metrics-chart-col:hover, .metrics-chart-col:focus-visible { background: color-mix(in srgb, var(--primary) 10%, transparent); }
   .metrics-chart-bar { transform-origin: center bottom; transition: transform .18s ease, filter .18s ease; }
-  @media (hover: hover) { .metrics-chart-col:hover .metrics-chart-bar { transform: scale(1.08, 1.04); filter: brightness(1.15); } }
-  .metrics-chart-col:focus-visible .metrics-chart-bar { transform: scale(1.08, 1.04); filter: brightness(1.15); }
+  @media (hover: hover) { .metrics-chart-col:hover .metrics-chart-bar { filter: brightness(1.15); } }
+  .metrics-chart-col:focus-visible .metrics-chart-bar { filter: brightness(1.15); }
   @media (prefers-reduced-motion: reduce) { .metrics-chart-col, .metrics-chart-bar { transition: none; } }
 
   #viewMetrics .metrics-card { position: relative; overflow: hidden; min-height: 7.2rem; background: linear-gradient(145deg, color-mix(in srgb, var(--card) 90%, var(--primary) 10%), var(--card) 68%); border: 1px solid var(--border); }
@@ -9697,7 +9697,7 @@ function hideGlobalLoader() {
 
       const maxValue = Math.max(...series.map((bucket) => Math.max(bucket.visits || 0, bucket.forms || 0, bucket.uploads || 0)), 1);
 
-      metricsChart.style.gridTemplateColumns = `repeat(${series.length}, minmax(4rem, 1fr))`;
+      metricsChart.style.gridTemplateColumns = `repeat(${series.length}, minmax(${series.length > 12 ? "2.75rem" : "4rem"}, 1fr))`;
       metricsChart.innerHTML = series.map((bucket, index) => {
         const visitHeight = bucket.visits ? Math.max(2, ((bucket.visits || 0) / maxValue) * 220) : 0;
         const formHeight = bucket.forms ? Math.max(2, ((bucket.forms || 0) / maxValue) * 220) : 0;
@@ -9722,6 +9722,7 @@ function hideGlobalLoader() {
         detail.textContent = `${bucket.key || bucket.label} · ${formatMetricNumber(bucket.visits)} visits · ${formatMetricNumber(bucket.forms)} registrations · ${formatMetricNumber(bucket.uploads)} photos`;
       };
       metricsChart.onpointerover = (event) => { const column = event.target.closest(".metrics-chart-col"); if (column && event.pointerType !== "touch") show(column); };
+      metricsChart.onpointerleave = () => { if (!metricsChart.contains(document.activeElement)) detail.textContent = "Select a bar for details"; };
       metricsChart.onfocusin = (event) => { const column = event.target.closest(".metrics-chart-col"); if (column) show(column); };
       metricsChart.onclick = (event) => { const column = event.target.closest(".metrics-chart-col"); if (column) { column.focus({preventScroll:true}); show(column); } };
       metricsChart.onkeydown = (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); const column = event.target.closest(".metrics-chart-col"); if (column) show(column); } };
@@ -9959,9 +9960,9 @@ function hideGlobalLoader() {
         },
         {
           label: "Live Template",
-          value: health.activeTemplateId ? `#${health.activeTemplateId}` : "Default",
-          tone: "status-ok",
-          meta: "Current screen layout",
+          value: health.settingsVerified === false || health.activeTemplateId == null ? "Unknown" : (health.activeTemplateId ? `#${health.activeTemplateId}` : "Default"),
+          tone: health.settingsVerified === false || health.activeTemplateId == null ? "status-warn" : "status-ok",
+          meta: health.settingsVerified === false ? "Settings could not be verified" : "Configured screen layout",
         },
       ];
 
@@ -10010,7 +10011,8 @@ function hideGlobalLoader() {
           sheetsOk: false,
           approvedCount: null,
           pendingCount: null,
-          activeTemplateId: "",
+          activeTemplateId: null,
+          settingsVerified: false,
           checkedAt: new Date().toISOString(),
         });
       }

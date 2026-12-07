@@ -2690,15 +2690,18 @@ async function readMetricsEvents() {
 function getMetricsRangeDefinition(query = {}) {
   const preset = String(query.preset || '24h').trim();
   const now = new Date();
+  // Day presets include today and the preceding N-1 Puerto Rico calendar dates.
+  const todayStartUtc = new Date(Math.floor((now.getTime() - 4 * 3600000) / 86400000) * 86400000 + 4 * 3600000);
+  const calendarDays = (days) => new Date(todayStartUtc.getTime() - (days - 1) * 86400000);
   const definitions = {
     '1h': { startUtc: new Date(now.getTime() - (1 * 60 * 60 * 1000)), endUtc: now, label: 'Last hour', granularity: 'hour' },
     '6h': { startUtc: new Date(now.getTime() - (6 * 60 * 60 * 1000)), endUtc: now, label: 'Last 6 hours', granularity: 'hour' },
     '12h': { startUtc: new Date(now.getTime() - (12 * 60 * 60 * 1000)), endUtc: now, label: 'Last 12 hours', granularity: 'hour' },
     '24h': { startUtc: new Date(now.getTime() - (24 * 60 * 60 * 1000)), endUtc: now, label: 'Last 24 hours', granularity: 'hour' },
-    '3d': { startUtc: new Date(now.getTime() - (3 * 24 * 60 * 60 * 1000)), endUtc: now, label: 'Last 3 days', granularity: 'day' },
-    '7d': { startUtc: new Date(now.getTime() - (7 * 24 * 60 * 60 * 1000)), endUtc: now, label: 'Last 7 days', granularity: 'day' },
-    '15d': { startUtc: new Date(now.getTime() - (15 * 24 * 60 * 60 * 1000)), endUtc: now, label: 'Last 15 days', granularity: 'day' },
-    '30d': { startUtc: new Date(now.getTime() - (30 * 24 * 60 * 60 * 1000)), endUtc: now, label: 'Last 30 days', granularity: 'day' },
+    '3d': { startUtc: calendarDays(3), endUtc: now, label: 'Last 3 days', granularity: 'day' },
+    '7d': { startUtc: calendarDays(7), endUtc: now, label: 'Last 7 days', granularity: 'day' },
+    '15d': { startUtc: calendarDays(15), endUtc: now, label: 'Last 15 days', granularity: 'day' },
+    '30d': { startUtc: calendarDays(30), endUtc: now, label: 'Last 30 days', granularity: 'day' },
   };
 
   if (preset === 'today') {
@@ -4665,7 +4668,8 @@ app.get('/admin/system-health', ensureAdminAuth, async (req, res) => {
     }
 
     const healthSheetRange = 'A1:A2';
-    const [drivePending, driveApproved, sheetsStatus, pendingCount, approvedCount] = await Promise.all([
+    const [settings, drivePending, driveApproved, sheetsStatus, pendingCount, approvedCount] = await Promise.all([
+      readSettingsFromSheet(),
       drive.files.get({
         fileId: PENDING_FOLDER_ID,
         fields: 'id',
@@ -4695,13 +4699,15 @@ app.get('/admin/system-health', ensureAdminAuth, async (req, res) => {
       getFolderCountForHealth(APPROVED_FOLDER_ID),
     ]);
 
+    const settingsVerified = Boolean(settings && settings.settingsPatch && Object.prototype.hasOwnProperty.call(settings.settingsPatch, 'activeTemplateId'));
     const health = {
-      serverEnabled: Boolean(appEnabled),
+      serverEnabled: settings && typeof settings.serverStatus === 'boolean' ? settings.serverStatus : Boolean(appEnabled),
       driveOk: Boolean(drivePending && driveApproved),
       sheetsOk: Boolean(sheetsStatus),
       pendingCount: typeof pendingCount === 'number' ? pendingCount : null,
       approvedCount: typeof approvedCount === 'number' ? approvedCount : null,
-      activeTemplateId: String(appSettings?.activeTemplateId || ''),
+      activeTemplateId: settingsVerified ? String(settings.settingsPatch.activeTemplateId || '') : null,
+      settingsVerified,
       checkedAt: new Date().toISOString(),
     };
 
@@ -5610,7 +5616,14 @@ app.get('/gallery/active-template', async (req, res) => {
 });
 
 // --------- Daily report route (for Vercel cron) ----------
-app.get('/session-report-daily', async (req, res) => {
+function ensureCronAuth(req, res, next) {
+  const secret = process.env.CRON_SECRET;
+  const supplied = req.get('authorization') || '';
+  if (!secret || supplied !== `Bearer ${secret}`) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  next();
+}
+
+app.get('/session-report-daily', ensureCronAuth, async (req, res) => {
   try {
     console.log('Daily cron hit: /session-report-daily');
     await sendSessionReportEmailFromSheet();
@@ -5622,7 +5635,7 @@ app.get('/session-report-daily', async (req, res) => {
 });
 
 // Manual trigger for debugging (you can POST from Postman / curl)
-app.post('/session-report-now', async (req, res) => {
+app.post('/session-report-now', ensureAdminAuth, async (req, res) => {
   try {
     await sendSessionReportEmailFromSheet();
     res.json({ ok: true });
@@ -5633,7 +5646,7 @@ app.post('/session-report-now', async (req, res) => {
 });
 
 // Generate report for a specific PR date (YYYY-MM-DD)
-app.post('/session-report-date', async (req, res) => {
+app.post('/session-report-date', ensureAdminAuth, async (req, res) => {
   try {
     const { date } = req.body || {};
     if (!date) {
