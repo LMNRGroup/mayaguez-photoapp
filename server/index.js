@@ -1,5 +1,6 @@
 const express = require('express');
 const metricsReport = require('./metrics');
+const { reserveTicket } = require('./ticket-counter');
 const { google } = require('googleapis');
 const cors = require('cors');
 const dotenv = require('dotenv');
@@ -3027,7 +3028,8 @@ async function getNextPhotoIndex() {
 // NO Sharp overlay anymore – we keep filename + ticket metadata only.
 async function uploadFile(fileBuffer, originalname, mimetype, visitorInfo) {
   // Decide ticket index & labels
-  const nextIndex = await getNextPhotoIndex();
+  const floor = (await getNextPhotoIndex()) - 1;
+  const nextIndex = await reserveTicket(floor);
   const finalName = buildServerFileName(nextIndex);
   const ticketLabel = formatTicketLabel(nextIndex); // "T001"
   const ticketDisplay = '#' + String(nextIndex).padStart(3, '0'); // "#001" for FE tan ticket
@@ -3860,6 +3862,7 @@ app.post('/upload', express.raw({ type: 'image/*', limit: '5mb' }), async (req, 
     });
   } catch (error) {
     console.error('Error uploading file:', error);
+    if (error.message === 'ticket_counter_unavailable') return res.status(503).json({ error: 'ticket_counter_unavailable', message: 'Photo service is temporarily unavailable. Please try again.' });
     res.status(500).json({ error: 'Error uploading file', details: error.message });
   }
 });
