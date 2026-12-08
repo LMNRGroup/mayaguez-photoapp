@@ -5,7 +5,15 @@
   <title>Selfie Wall – Plaza Colón</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
+  <script>
+    if (new URLSearchParams(window.location.search).get("preview") === "1") {
+      document.documentElement.classList.add("admin-preview");
+    }
+  </script>
   <style>
+    html.admin-preview, html.admin-preview body, html.admin-preview .wall {
+      background: transparent;
+    }
     @font-face {
       font-family: "Luminar Futura";
       src: url("Assets/FuturaBT-Light.woff2") format("woff2");
