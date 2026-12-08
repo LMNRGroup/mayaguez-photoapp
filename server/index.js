@@ -5850,11 +5850,11 @@ ensureMetricsSheetHeaders().catch(() => {});
 // List all templates
 app.get('/admin/templates', ensureAdminAuth, async (req, res) => {
   try {
-    const templates = await readTemplatesFromSheet();
+    const templates = await readTemplatesFromSheet({ strict: true });
     res.json({ ok: true, templates });
   } catch (err) {
     console.error('Error listing templates:', err);
-    res.status(500).json({ ok: false, error: 'list_templates_failed' });
+    res.status(503).json({ ok: false, error: 'list_templates_failed' });
   }
 });
 
