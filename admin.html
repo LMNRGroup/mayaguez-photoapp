@@ -8005,6 +8005,7 @@ function hideGlobalLoader() {
     const mobileTemplateDeleteBtn = document.getElementById("mobileTemplateDeleteBtn");
     const mobileTemplateDesktopNoticeBtn = document.getElementById("mobileTemplateDesktopNoticeBtn");
     let latestReportPreviewText = "Loading current event summary…";
+    let reportPreviewValid = false;
     let currentAdminView = "dashboard";
     let latestActivityCounts = new Array(24).fill(0);
     let latestActivityCurrentHour = new Date().getHours();
@@ -10630,13 +10631,15 @@ function hideReportLoading() {
     reportLoading.style.display = "none";
     reportLoading.innerHTML = "";
   }
-  if (reportDownloadBtn) reportDownloadBtn.disabled = false;
+  if (reportDownloadBtn) reportDownloadBtn.disabled = !reportPreviewValid;
   if (reportGenerateBtn) reportGenerateBtn.disabled = false;
 }
 
     let currentFileId = null;
     let isBusy = false;
     let autoRefreshId = null;
+    let auxiliaryRefreshId = null;
+    let auxiliaryRefreshRunning = false;
     let inactivityTimer = null;
     let adminSessionExpiresAt = 0;
 
@@ -11276,11 +11279,6 @@ function hideReportLoading() {
           await loadNextPhoto();
         }
 
-        // also refresh event logs on the same cadence
-        await fetchEventLogs();
-        await fetchActivityStats();
-        await fetchSystemHealth();
-        await fetchLiveGalleryDevices();
       } catch (err) {
         console.error("Auto-refresh error", err);
       }
@@ -11289,12 +11287,26 @@ function hideReportLoading() {
     function startAutoRefresh() {
       if (autoRefreshId) return;
       autoRefreshId = setInterval(checkForUpdates, 10000);
+      auxiliaryRefreshId = setInterval(async () => {
+        if (auxiliaryRefreshRunning || !adminToken || document.hidden) return;
+        auxiliaryRefreshRunning = true;
+        try {
+          await fetchEventLogs();
+          await fetchActivityStats();
+          await fetchSystemHealth();
+          await fetchLiveGalleryDevices();
+        } finally {
+          auxiliaryRefreshRunning = false;
+        }
+      }, 60000);
     }
 
     function stopAutoRefresh() {
       if (!autoRefreshId) return;
       clearInterval(autoRefreshId);
       autoRefreshId = null;
+      clearInterval(auxiliaryRefreshId);
+      auxiliaryRefreshId = null;
     }
 
     // --- MENU LOGIC (kept mostly for compatibility) ---
@@ -12365,6 +12377,8 @@ function hideReportLoading() {
       "Event report generated and sent to the configured email.";
 
     latestReportPreviewText = text;
+    reportPreviewValid = Boolean(data && data.reportText);
+    if (reportDownloadBtn) reportDownloadBtn.disabled = !reportPreviewValid;
     if (reportPreview) {
       reportPreview.textContent = text;
     }
@@ -17731,6 +17745,8 @@ function closeReportOverlay() {
 
 async function loadReportPreview(options = {}) {
   const { silent = false } = options;
+  reportPreviewValid = false;
+  if (reportDownloadBtn) reportDownloadBtn.disabled = true;
   if (!adminToken) {
     showLock("Session expired. Enter the access code.");
     return;
@@ -17767,6 +17783,7 @@ async function loadReportPreview(options = {}) {
 
     if (data && data.reportText) {
       latestReportPreviewText = data.reportText;
+      reportPreviewValid = true;
       if (reportPreview) {
         reportPreview.textContent = data.reportText;
       }
@@ -17799,8 +17816,8 @@ function downloadCurrentReportPreview() {
     return;
   }
   const text = String(latestReportPreviewText || "").trim();
-  if (!text || /loading current event summary/i.test(text)) {
-    showToast("Wait for the report preview to finish loading first.", "error");
+  if (!reportPreviewValid || !text) {
+    showToast("Load a valid report preview before downloading.", "error");
     return;
   }
   const fileName = `selfieapp_event_report_${buildPuertoRicoFilenameStamp(new Date())}.txt`;
