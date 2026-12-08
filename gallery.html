@@ -427,6 +427,8 @@
     }
 
     function executeGalleryRuntimeCommand(rawCommand = null) {
+      // Embedded admin previews must never consume player commands or clear browser caches.
+      if (new URLSearchParams(window.location.search).get("preview") === "1") return false;
       const command = rawCommand && typeof rawCommand === "object" ? rawCommand : null;
       const commandId = command && command.commandId ? String(command.commandId).trim() : "";
       const commandName = command && command.command ? String(command.command).trim() : "";

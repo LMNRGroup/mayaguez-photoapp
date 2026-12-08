@@ -38,14 +38,16 @@ cronCtx.ensureCronAuth({get:()=> 'Bearer test-secret'},denied,()=>{next=true}); 
 
 // Health must report the saved template, and never invent a default on a failed read.
 const healthRoutes={}; let savedSettings=null;
-const healthCtx={Date,Boolean,String,Number,Object,console,adminSystemHealthCache:{value:null,expiresAt:0},ADMIN_SYSTEM_HEALTH_TTL_MS:0,SESSION_SHEET_ID:'sheet',PENDING_FOLDER_ID:'pending',APPROVED_FOLDER_ID:'approved',appEnabled:true,appSettings:{activeTemplateId:'stale'},readSettingsFromSheet:async()=>savedSettings,drive:{files:{get:async()=>({})}},sheets:{spreadsheets:{values:{get:async()=>({})}}},getFolderCountForHealth:async()=>1,ensureAdminAuth:auth,app:{get(p,mw,fn){assert.equal(mw,auth);healthRoutes[p]=fn}}};
+const healthCtx={Date,Boolean,String,Number,Object,console,adminSystemHealthCache:{value:null,expiresAt:0},ADMIN_SYSTEM_HEALTH_TTL_MS:0,SESSION_SHEET_ID:'sheet',PENDING_FOLDER_ID:'pending',APPROVED_FOLDER_ID:'approved',appEnabled:true,appSettings:{activeTemplateId:'stale'},readSettingsFromSheet:async()=>savedSettings,parseActiveTemplateSnapshot:s=>s||null,getTemplateById:async id=>id==='15'?{name:'Saved template'}:null,drive:{files:{get:async()=>({})}},sheets:{spreadsheets:{values:{get:async()=>({})}}},getFolderCountForHealth:async()=>1,ensureAdminAuth:auth,app:{get(p,mw,fn){assert.equal(mw,auth);healthRoutes[p]=fn}}};
 vm.createContext(healthCtx);
 vm.runInContext(source.slice(source.indexOf("app.get('/admin/system-health'"),source.indexOf("app.get('/admin/approved-list'")),healthCtx);
 (async()=>{
   const res={json(v){this.body=v;return this},status(){return this}};
-  await healthRoutes['/admin/system-health']({},res); assert.equal(res.body.health.settingsVerified,false); assert.equal(res.body.health.activeTemplateId,null);
-  savedSettings={settingsPatch:{activeTemplateId:'15'},serverStatus:true};
-  await healthRoutes['/admin/system-health']({},res); assert.equal(res.body.health.settingsVerified,true); assert.equal(res.body.health.activeTemplateId,'15');
+  await healthRoutes['/admin/system-health']({},res); assert.equal(res.body.health.settingsVerified,false); assert.equal(res.body.health.activeTemplateId,null); assert.equal(res.body.health.activeTemplateName,null); assert.equal(res.body.health.galleryDisplayLimit,null);
+  savedSettings={settingsPatch:{activeTemplateId:'15',galleryDisplayLimit:'last10'},serverStatus:true};
+  await healthRoutes['/admin/system-health']({},res); assert.equal(res.body.health.settingsVerified,true); assert.equal(res.body.health.activeTemplateId,'15'); assert.equal(res.body.health.activeTemplateName,'Saved template'); assert.equal(res.body.health.galleryDisplayLimit,'last10');
+  savedSettings.settingsPatch.activeTemplateSnapshot={id:'15',name:'Snapshot template'};
+  await healthRoutes['/admin/system-health']({},res); assert.equal(res.body.health.activeTemplateName,'Snapshot template');
   savedSettings={settingsPatch:{activeTemplateId:''},serverStatus:true};
-  await healthRoutes['/admin/system-health']({},res); assert.equal(res.body.health.settingsVerified,true); assert.equal(res.body.health.activeTemplateId,'');
+  await healthRoutes['/admin/system-health']({},res); assert.equal(res.body.health.settingsVerified,true); assert.equal(res.body.health.activeTemplateId,''); assert.equal(res.body.health.activeTemplateName,'Default');
 })().catch(e=>{console.error(e);process.exitCode=1});

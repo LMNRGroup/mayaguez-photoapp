@@ -4703,13 +4703,26 @@ app.get('/admin/system-health', ensureAdminAuth, async (req, res) => {
     ]);
 
     const settingsVerified = Boolean(settings && settings.settingsPatch && Object.prototype.hasOwnProperty.call(settings.settingsPatch, 'activeTemplateId'));
+    const activeTemplateId = settingsVerified ? String(settings.settingsPatch.activeTemplateId || '').trim() : null;
+    const snapshot = settingsVerified ? parseActiveTemplateSnapshot(settings.settingsPatch.activeTemplateSnapshot) : null;
+    let activeTemplateName = activeTemplateId === '' ? 'Default' : null;
+    if (activeTemplateId && snapshot && String(snapshot.id || '') === activeTemplateId && snapshot.name) {
+      activeTemplateName = String(snapshot.name);
+    } else if (activeTemplateId) {
+      const template = await getTemplateById(activeTemplateId);
+      activeTemplateName = template && template.name ? String(template.name) : null;
+    }
+    const galleryDisplayLimit = settings && settings.settingsPatch && Object.prototype.hasOwnProperty.call(settings.settingsPatch, 'galleryDisplayLimit')
+      ? String(settings.settingsPatch.galleryDisplayLimit || 'all') : null;
     const health = {
       serverEnabled: settings && typeof settings.serverStatus === 'boolean' ? settings.serverStatus : Boolean(appEnabled),
       driveOk: Boolean(drivePending && driveApproved),
       sheetsOk: Boolean(sheetsStatus),
       pendingCount: typeof pendingCount === 'number' ? pendingCount : null,
       approvedCount: typeof approvedCount === 'number' ? approvedCount : null,
-      activeTemplateId: settingsVerified ? String(settings.settingsPatch.activeTemplateId || '') : null,
+      activeTemplateId,
+      activeTemplateName,
+      galleryDisplayLimit,
       settingsVerified,
       checkedAt: new Date().toISOString(),
     };
@@ -4860,7 +4873,7 @@ app.get('/admin/event-logs', ensureAdminAuth, async (req, res) => {
 
 app.get('/admin/activity-stats', ensureAdminAuth, async (req, res) => {
   try {
-    const { eventsForPrimeHour } = await getTodayStatsFromSheet();
+    const { eventsForPrimeHour, visits, forms, uploads } = await getTodayStatsFromSheet();
     const counts = Array.from({ length: 24 }, () => 0);
 
     for (const ev of eventsForPrimeHour) {
@@ -4873,7 +4886,7 @@ app.get('/admin/activity-stats', ensureAdminAuth, async (req, res) => {
 
     const currentHour = toPR(new Date()).getHours();
 
-    return res.json({ ok: true, counts, currentHour });
+    return res.json({ ok: true, counts, currentHour, visits, forms, uploads });
   } catch (err) {
     console.error('Error loading activity stats:', err);
     return res.status(500).json({ ok: false, error: 'activity_stats_failed' });

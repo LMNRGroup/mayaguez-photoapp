@@ -202,6 +202,10 @@
     filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.16));
   }
 
+  .header-brand-logo-light { display: none; }
+  :root[data-theme="light"] .header-brand-logo-dark { display: none; }
+  :root[data-theme="light"] .header-brand-logo-light { display: block; }
+
   .header-brand-top {
     font-family: "Gotham", "Helvetica Neue", Arial, sans-serif;
     font-size: 0.78rem;
@@ -1940,6 +1944,35 @@
 
   :root[data-theme="light"] .template-preview-overlay {
     background: hsla(220, 33%, 97%, 0.95);
+  }
+
+  .dashboard-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; flex: 1; min-height: 0; }
+  .dashboard-review, .dashboard-gallery { display: flex; flex-direction: column; gap: .7rem; min-width: 0; min-height: 0; }
+  .dashboard-review .photo-frame { flex: 1; aspect-ratio: auto; }
+  .dashboard-review .buttons { margin-top: 0; }
+  .dashboard-gallery-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; min-height: 1.1rem; font-size: .7rem; font-weight: 600; letter-spacing: .15em; color: var(--muted-foreground); }
+  .dashboard-gallery-heading a { color: var(--primary); font-size: .6rem; letter-spacing: .08em; text-decoration: none; white-space: nowrap; }
+  .dashboard-gallery-heading a:hover { text-decoration: underline; }
+  .dashboard-gallery-frame { flex: 1; min-height: 0; overflow: hidden; background: #101116; border: 1px solid var(--border); border-radius: var(--radius); }
+  .dashboard-gallery-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .dashboard-gallery-caption { font-size: .66rem; color: var(--muted-foreground); }
+  #activityPanel:hover .event-log-hint, #activityPanel:focus-visible .event-log-hint { opacity: .8; max-height: 1.25rem; transform: translateY(0); }
+  #activityPanel > * { pointer-events: none; }
+  .activity-details { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin-bottom: 1rem; }
+  .activity-detail { padding: .8rem; border: 1px solid var(--border); border-radius: .7rem; color: var(--foreground); background: var(--card); }
+  .activity-detail strong { display: block; margin-top: .3rem; font-size: 1.3rem; }
+  .activity-detail span { font-size: .65rem; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .1em; }
+  #activityOverlayChart .activity-point { pointer-events: all; cursor: crosshair; }
+  #activityOverlayChart .activity-point:hover, #activityOverlayChart .activity-point:focus { r: 5; }
+  .activity-hour-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); gap: .4rem; margin-top: 1rem; }
+  .activity-hour { padding: .55rem; border: 1px solid var(--border); border-radius: .5rem; color: var(--foreground); background: var(--card); font-size: .75rem; text-align: left; }
+  .activity-hour:hover, .activity-hour:focus-visible { border-color: var(--primary); transform: translateY(-2px); }
+  .activity-hour span { display: block; color: var(--muted-foreground); font-size: .65rem; margin-bottom: .25rem; }
+  @media (max-width: 768px) {
+    .dashboard-compare { display: flex; flex-direction: column; }
+    .dashboard-review .photo-frame { flex: none; aspect-ratio: 4 / 5; }
+    .dashboard-gallery-frame { flex: none; aspect-ratio: 16 / 9; }
+    .activity-details { grid-template-columns: repeat(2, 1fr); }
   }
 
   .photo-meta-row {
@@ -4714,7 +4747,11 @@
   .event-logs-overlay {
     position: fixed;
     inset: 0;
-    display: none;
+    display: flex;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 260ms ease, visibility 0s linear 260ms;
     align-items: center;
     justify-content: center;
     padding: 1.5rem;
@@ -4727,7 +4764,18 @@
   }
 
   .event-logs-overlay.visible {
-    display: flex;
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+  .event-logs-overlay .event-logs-modal {
+    transform: translateY(18px) scale(.94);
+    transition: transform 320ms cubic-bezier(.22, 1, .36, 1);
+  }
+  .event-logs-overlay.visible .event-logs-modal { transform: translateY(0) scale(1); }
+  @media (prefers-reduced-motion: reduce) {
+    .event-logs-overlay, .event-logs-overlay .event-logs-modal { transition-duration: 0.01ms; }
   }
 
   .event-logs-modal {
@@ -6529,6 +6577,19 @@
   @media (min-width: 1025px) and (max-width: 1180px) { #viewTemplates .template-editor-container { grid-template-columns: minmax(0, 1fr); } }
 
   /* Give approved photos a stable, comfortably sized grid on desktop. */
+  .photo-display-summary {
+    color: var(--muted-foreground);
+    font-size: .85rem;
+    line-height: 1.5;
+    margin-top: .35rem;
+    overflow-wrap: anywhere;
+  }
+  .dashboard-template-summary {
+    color: var(--muted-foreground);
+    font-size: .85rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
   @media (min-width: 769px) {
     #viewApproved .approved-grid {
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
@@ -6611,10 +6672,14 @@
       <div class="header-left">
         <div class="header-brand" aria-label="Luminar Apps">
           <img
-            class="header-brand-logo"
-            src="Assets/Luminar%20Apps%20Brand%20Logo.png"
+            class="header-brand-logo header-brand-logo-dark"
+            src="Assets/luminar-brand-dark-ui.svg"
             alt="Luminar Apps"
-            onerror="this.onerror=null;this.src='Assets/Luminar%20Apps%20Horizontal%20Logo.png';"
+          />
+          <img
+            class="header-brand-logo header-brand-logo-light"
+            src="Assets/luminar-brand-light-ui.svg"
+            alt="Luminar Apps"
           />
         </div>
       </div>
@@ -6663,8 +6728,8 @@
             <button class="nav-item active" id="navDashboard"><span class="nav-item-label">DASHBOARD</span><span class="nav-item-icon"><i data-lucide="layout-dashboard"></i></span></button>
             <button class="nav-item" id="navApproved"><span class="nav-item-label">APPROVED PHOTOS</span><span class="nav-item-icon"><i data-lucide="images"></i></span></button>
             <button class="nav-item" id="navTemplates"><span class="nav-item-label">MY TEMPLATES</span><span class="nav-item-icon"><i data-lucide="palette"></i></span></button>
-            <button class="nav-item" id="navReports"><span class="nav-item-label">EVENT REPORTS</span><span class="nav-item-icon"><i data-lucide="file-text"></i></span></button>
             <button class="nav-item" id="navMetrics"><span class="nav-item-label">METRICS &amp; DATA</span><span class="nav-item-icon"><i data-lucide="chart-column-big"></i></span></button>
+            <button class="nav-item" id="navReports"><span class="nav-item-label">EVENT REPORTS</span><span class="nav-item-icon"><i data-lucide="file-text"></i></span></button>
           </div>
           <div class="nav-group nav-group-secondary">
             <div class="nav-label">Admin</div>
@@ -6700,6 +6765,10 @@
               </div>
             </div>
 
+          <div id="dashboardTemplateSummary" class="dashboard-template-summary" aria-live="polite">Current template: Checking…</div>
+
+          <div class="dashboard-compare">
+          <section class="dashboard-review" aria-label="Pending photo review">
           <div class="photo-meta-row">
             <div id="photoLabel" class="photo-label">PHOTO</div>
             <div id="pendingCount" class="pending-count">AWAITING APPROVAL: 0</div>
@@ -6716,6 +6785,13 @@
             <button id="rejectBtn" class="btn-reject" disabled>REJECT</button>
             <button id="approveBtn" class="btn-approve" disabled>APPROVE</button>
             </div>
+          </section>
+          <section class="dashboard-gallery" aria-label="Gallery preview">
+            <div class="dashboard-gallery-heading"><span>GALLERY PREVIEW</span><a href="gallery.html" target="_blank" rel="noopener noreferrer">OPEN GALLERY ↗</a></div>
+            <div class="dashboard-gallery-frame"><iframe src="gallery.html?preview=1" title="Live gallery playlist preview" loading="lazy"></iframe></div>
+            <div class="dashboard-gallery-caption">Live playlist preview · Screen timing may differ</div>
+          </section>
+          </div>
           </div>
 
           <!-- APPROVED PHOTOS VIEW -->
@@ -6726,6 +6802,7 @@
                 <div class="view-subtitle">
                   Tap a thumbnail to view details and download options.
                 </div>
+                <div id="approvedDisplaySummary" class="photo-display-summary" aria-live="polite">Checking approved count and gallery selection…</div>
               </div>
               <div class="approved-view-actions">
                 <button id="approvedSelectModeBtn" type="button" class="btn-ghost">
@@ -7347,7 +7424,7 @@ Loading current event summary…
             <div class="event-log-hint">Click to expand live activity</div>
           </div>
 
-          <div id="activityPanel" class="panel-box">
+          <div id="activityPanel" class="panel-box panel-interactive" role="button" tabindex="0" aria-label="Open detailed activity">
           <div class="panel-title">Activity</div>
             <div id="activityBars" class="activity-bars">
               <div class="activity-chart">
@@ -7356,6 +7433,7 @@ Loading current event summary…
               </div>
               <div id="activityXAxis" class="activity-axis x"></div>
             </div>
+            <div class="event-log-hint">Click to expand activity</div>
           </div>
 
           <div id="systemHealthPanel" class="panel-box panel-interactive" role="button" tabindex="0" aria-label="Open full system health">
@@ -7467,11 +7545,12 @@ Loading current event summary…
         <i data-lucide="palette"></i>
         <span>Templates</span>
       </button>
+      <button id="mobileNavMetrics" class="mobile-nav-item" type="button" data-view="metrics" aria-label="Metrics &amp; Data"><i data-lucide="chart-column-big"></i><span>Metrics &amp; Data</span></button>
       <button id="mobileNavReports" class="mobile-nav-item" type="button" data-view="reports" aria-label="Reports" title="Reports">
         <i data-lucide="file-text"></i>
         <span>Reports</span>
       </button>
-      <button id="mobileNavMetrics" class="mobile-nav-item" type="button" data-view="metrics" aria-label="Metrics &amp; Data"><i data-lucide="chart-column-big"></i><span>Metrics &amp; Data</span></button>
+
       <button id="mobileNavSettings" class="mobile-nav-item" type="button" data-view="settings" aria-label="Settings" title="Settings">
         <i data-lucide="settings-2"></i>
         <span>Settings</span>
@@ -9514,6 +9593,7 @@ function hideGlobalLoader() {
       overlay.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
       renderActivityBars(latestActivityCounts, latestActivityCurrentHour);
+      fetchActivityStats();
     }
 
     function closeActivityOverlay() {
@@ -9552,11 +9632,8 @@ function hideGlobalLoader() {
       if (!targets?.chart || !targets?.xAxis || !targets?.yAxis) return;
       if (!Array.isArray(counts) || counts.length !== 24) return;
 
-      const displayHours = 6;
-      const hours = [];
-      for (let offset = displayHours - 1; offset >= 0; offset -= 1) {
-        hours.push((currentHour - offset + 24) % 24);
-      }
+      const expanded = targets.chart.id === "activityOverlayChart";
+      const hours = expanded ? Array.from({ length: currentHour + 1 }, (_, hour) => hour) : Array.from({ length: Math.min(6, currentHour + 1) }, (_, index) => Math.max(0, currentHour - 5) + index);
       const displayCounts = hours.map((hour) => counts[hour] || 0);
 
       const maxCount = Math.max(...displayCounts, 0);
@@ -9582,7 +9659,7 @@ function hideGlobalLoader() {
       targets.xAxis.style.gridTemplateColumns = `repeat(${hours.length}, minmax(0, 1fr))`;
       hours.forEach((hour) => {
         const label = document.createElement("span");
-        label.textContent = formatHourLabel(hour);
+        label.textContent = expanded && hours.length > 12 && hour % 3 !== 0 && hour !== currentHour ? "" : formatHourLabel(hour);
         targets.xAxis.appendChild(label);
       });
 
@@ -9607,7 +9684,7 @@ function hideGlobalLoader() {
         }).join("")}
         <polygon class="activity-line-fill" points="${fillPoints}" />
         <polyline class="activity-line" points="${linePoints}" />
-        ${points.map((pt) => `<circle class="activity-point" cx="${pt.x}" cy="${pt.y}" r="2" />`).join("")}
+        ${points.map((pt, index) => `<circle class="activity-point" cx="${pt.x}" cy="${pt.y}" r="2" ${expanded ? `tabindex="0" aria-label="${formatHourLabel(hours[index])}: ${pt.count} events"` : ""}><title>${formatHourLabel(hours[index])}: ${pt.count} events</title></circle>`).join("")}
         <line class="activity-grid-line" x1="${currentX}" x2="${currentX}" y1="${paddingTop}" y2="${paddingTop + usableHeight}" />
       `;
     }
@@ -9651,15 +9728,24 @@ function hideGlobalLoader() {
           return;
         }
 
+        if (!res.ok) throw new Error("Activity data unavailable");
         const data = await res.json();
         if (data && Array.isArray(data.counts)) {
           const currentHour = Number.isInteger(data.currentHour)
             ? data.currentHour
             : new Date().getHours();
           renderActivityBars(data.counts, currentHour);
+          const details = document.getElementById("activityDetails");
+          const hours = document.getElementById("activityHourDetails");
+          if (details) details.innerHTML = [["Events", data.counts.reduce((sum, count) => sum + Number(count || 0), 0)], ["Visits", data.visits], ["Forms", data.forms], ["Uploads", data.uploads]].map(([label, value]) => `<div class="activity-detail"><span>${label}</span><strong>${Number.isFinite(value) ? value.toLocaleString() : "—"}</strong></div>`).join("");
+          if (hours) hours.innerHTML = data.counts.slice(0, currentHour + 1).map((count, hour) => `<button type="button" class="activity-hour" aria-label="${formatHourLabel(hour)}: ${Number(count) || 0} events"><span>${formatHourLabel(hour)}</span>${Number(count) || 0} events</button>`).join("");
         }
       } catch (err) {
         console.error("Error fetching activity stats", err);
+        const details = document.getElementById("activityDetails");
+        const hours = document.getElementById("activityHourDetails");
+        if (details) details.textContent = "Activity data is unavailable. Try again shortly.";
+        if (hours) hours.textContent = "";
       }
     }
 
@@ -10002,8 +10088,8 @@ function hideGlobalLoader() {
           meta: "Awaiting admin review",
         },
         {
-          label: "Live Template",
-          value: health.settingsVerified === false || health.activeTemplateId == null ? "Unknown" : (health.activeTemplateId ? `#${health.activeTemplateId}` : "Default"),
+          label: "Current Template",
+          value: health.activeTemplateName || "Unknown",
           tone: health.settingsVerified === false || health.activeTemplateId == null ? "status-warn" : "status-ok",
           meta: health.settingsVerified === false ? "Settings could not be verified" : "Configured screen layout",
         },
@@ -10012,7 +10098,7 @@ function hideGlobalLoader() {
       return cards.map((card) => `
         <div class="system-health-item">
           <div class="system-health-label">${card.label}</div>
-          <div class="system-health-value ${card.tone || ""}">${card.value}</div>
+          <div class="system-health-value ${card.tone || ""}">${escapeHtml(card.value)}</div>
           <div class="system-health-meta">${card.meta}</div>
         </div>
       `).join("");
@@ -10020,6 +10106,18 @@ function hideGlobalLoader() {
 
     function renderSystemHealthCards(health = {}) {
       if (!systemHealthGrid) return;
+      const templateSummary = document.getElementById("dashboardTemplateSummary");
+      if (templateSummary) templateSummary.textContent = `Current template: ${health.activeTemplateName || "Unknown"}`;
+      const displaySummary = document.getElementById("approvedDisplaySummary");
+      if (displaySummary) {
+        const count = typeof health.approvedCount === "number" ? `${health.approvedCount} approved photo${health.approvedCount === 1 ? "" : "s"}` : "Approved count unavailable";
+        const limit = health.galleryDisplayLimit;
+        let selection = "Gallery selection unavailable";
+        if (limit === "all") selection = "Gallery selection: all approved photos";
+        else if (limit === "last10" || limit === "last25") selection = `Gallery selection: ${limit === "last10" ? 10 : 25} most recent`;
+        else if (/^custom:[1-9]\d*$/.test(limit || "")) selection = `Gallery selection: ${Number(limit.slice(7))} most recent`;
+        displaySummary.textContent = `${count} · ${selection}`;
+      }
       const markup = buildSystemHealthCardsMarkup(health);
       systemHealthGrid.innerHTML = markup;
 
@@ -12841,6 +12939,7 @@ function hideReportLoading() {
         case "approved":
           targetView = viewApproved;
           if (targetView) {
+            fetchSystemHealth();
             loadApprovedGrid();
             requestAnimationFrame(() => {
               syncMobileApprovedGridHeight();
@@ -17609,6 +17708,13 @@ function hideReportLoading() {
       });
     }
 
+    if (activityPanel) {
+      activityPanel.addEventListener("click", openActivityOverlay);
+      activityPanel.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openActivityOverlay(); }
+      });
+    }
+
     if (eventLogsPanel) {
       eventLogsPanel.addEventListener("click", (event) => {
         event.preventDefault();
@@ -18709,7 +18815,7 @@ if (reportDownloadBtn) {
       <div class="event-logs-modal-header">
         <div class="event-logs-modal-copy">
           <h3 id="activityOverlayTitle" class="event-logs-modal-title">Activity</h3>
-          <p class="event-logs-modal-subtitle">Recent traffic and upload intensity for the last six hours.</p>
+          <p class="event-logs-modal-subtitle">Today’s logged events in Puerto Rico time. Hover or focus on an hour for its count.</p>
         </div>
         <button id="activityOverlayClose" type="button" class="event-logs-modal-close" aria-label="Close activity">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -18719,8 +18825,9 @@ if (reportDownloadBtn) {
         </button>
       </div>
       <div class="event-logs-modal-body">
+        <div id="activityDetails" class="activity-details" aria-live="polite"></div>
         <div class="panel-box">
-          <div class="panel-title">Recent activity</div>
+          <div class="panel-title">Today by hour</div>
           <div class="activity-bars">
             <div class="activity-chart">
               <div id="activityOverlayYAxis" class="activity-axis y"></div>
@@ -18728,6 +18835,7 @@ if (reportDownloadBtn) {
             </div>
             <div id="activityOverlayXAxis" class="activity-axis x"></div>
           </div>
+          <div id="activityHourDetails" class="activity-hour-details"></div>
         </div>
       </div>
     </div>
