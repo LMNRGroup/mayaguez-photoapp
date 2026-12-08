@@ -1431,12 +1431,12 @@ async function ensureTemplatesSheet() {
   }
 }
 
-async function readTemplatesFromSheet() {
-  if (!TEMPLATES_SHEET_ID) return [];
+async function readTemplatesFromSheet({ strict = false } = {}) {
+  if (!TEMPLATES_SHEET_ID) { if (strict) throw new Error("templates_unavailable"); return []; }
 
   try {
     const ready = await ensureTemplatesSheet();
-    if (!ready) return [];
+    if (!ready) { if (strict) throw new Error("templates_unavailable"); return []; }
 
     const resp = await sheets.spreadsheets.values.get({
       spreadsheetId: TEMPLATES_SHEET_ID,
@@ -1463,9 +1463,11 @@ async function readTemplatesFromSheet() {
           name,
           data,
           createdAt,
+          updatedAt: data.modifiedAt || data.overlayUpdatedAt || createdAt,
           isActive
         });
       } catch (err) {
+        if (strict) throw new Error(`invalid_template_row_${i + 1}`);
         console.warn(`Unable to parse template JSON for row ${i}:`, err.message);
       }
     }
@@ -1473,6 +1475,7 @@ async function readTemplatesFromSheet() {
     return templates;
   } catch (err) {
     console.warn('Unable to read templates from sheet:', err.message || err);
+    if (strict) throw err;
     return [];
   }
 }
@@ -2045,7 +2048,7 @@ async function writeTemplateToSheet(name, templateData, isActive = true) {
     const nextRow = rows.length + 1;
 
     const createdAt = new Date().toISOString();
-    const values = [[name, JSON.stringify(templateData), createdAt, String(isActive)]];
+    const values = [[name, JSON.stringify({ ...templateData, modifiedAt: new Date().toISOString() }), createdAt, String(isActive)]];
 
     await sheets.spreadsheets.values.update({
       spreadsheetId: TEMPLATES_SHEET_ID,
@@ -2080,7 +2083,7 @@ async function updateTemplateInSheet(templateId, name, templateData, isActive) {
       createdAt = existingRow.data?.values?.[0]?.[2] || '';
     } catch (_) {}
 
-    const values = [[name, JSON.stringify(templateData), createdAt, String(isActive)]];
+    const values = [[name, JSON.stringify({ ...templateData, modifiedAt: new Date().toISOString() }), createdAt, String(isActive)]];
 
     await sheets.spreadsheets.values.update({
       spreadsheetId: TEMPLATES_SHEET_ID,
@@ -6046,24 +6049,69 @@ app.get('/admin/templates/qr-assets', ensureAdminAuth, async (req, res) => {
   }
 });
 
+// Asset library operations are restricted to the configured template folders.
+const templateAssetFolders = { background: TEMPLATES_BG_FOLDER_ID, logo: TEMPLATES_LOGO_FOLDER_ID, qr: TEMPLATES_QR_FOLDER_ID };
+async function templateLibraryFile(type, fileId) {
+  const folderId = templateAssetFolders[type];
+  if (!folderId || !fileId) return null;
+  const response = await drive.files.get({ fileId, fields: 'id,name,parents,trashed', supportsAllDrives: true });
+  const file = response.data;
+  return file && !file.trashed && (file.parents || []).includes(folderId) ? file : null;
+}
+async function templateAssetUsage(fileId) {
+  const templates = await readTemplatesFromSheet({ strict: true });
+  return templates.filter(template => template.isActive && JSON.stringify(template.data || {}).includes(fileId)).map(template => ({ id: template.id, name: template.name }));
+}
+app.get('/admin/asset-library/:type', ensureAdminAuth, async (req, res) => {
+  try {
+    const folderId = templateAssetFolders[req.params.type];
+    if (!folderId) return res.status(400).json({ ok: false, error: 'invalid_asset_type' });
+    const assets = []; let pageToken;
+    do {
+      const response = await drive.files.list({ q: `'${folderId}' in parents and trashed = false`, fields: 'nextPageToken,files(id,name,createdTime,modifiedTime,mimeType)', orderBy: 'createdTime desc', pageSize: 200, pageToken, supportsAllDrives: true, includeItemsFromAllDrives: true });
+      assets.push(...(response.data.files || [])); pageToken = response.data.nextPageToken;
+    } while (pageToken);
+    return res.json({ ok: true, assets });
+  } catch (err) { console.error('Error listing asset library:', err); return res.status(500).json({ ok: false, error: 'assets_unavailable' }); }
+});
+app.get('/admin/asset-library/:type/:fileId/usage', ensureAdminAuth, async (req, res) => {
+  try {
+    if (!(await templateLibraryFile(req.params.type, req.params.fileId))) return res.status(404).json({ ok: false, error: 'asset_not_found' });
+    const templates = await templateAssetUsage(req.params.fileId);
+    return res.json({ ok: true, templates });
+  } catch (err) { console.error('Asset usage check failed:', err); return res.status(503).json({ ok: false, error: 'usage_unavailable' }); }
+});
+app.patch('/admin/asset-library/:type/:fileId', ensureAdminAuth, async (req, res) => {
+  try {
+    const file = await templateLibraryFile(req.params.type, req.params.fileId);
+    if (!file) return res.status(404).json({ ok: false, error: 'asset_not_found' });
+    const name = String(req.body?.name || '').trim();
+    if (!name || name.length > 180 || /[\/]/.test(name)) return res.status(400).json({ ok: false, error: 'invalid_name' });
+    const ext = (file.name.match(/\.[^.]+$/) || [''])[0];
+    const finalName = ext && !name.toLowerCase().endsWith(ext.toLowerCase()) ? name + ext : name;
+    await drive.files.update({ fileId: file.id, requestBody: { name: finalName }, supportsAllDrives: true });
+    return res.json({ ok: true, name: finalName });
+  } catch (err) { console.error('Asset rename failed:', err); return res.status(500).json({ ok: false, error: 'rename_failed' }); }
+});
+app.delete('/admin/asset-library/:type/:fileId', ensureAdminAuth, async (req, res) => {
+  try {
+    if (!(await templateLibraryFile(req.params.type, req.params.fileId))) return res.status(404).json({ ok: false, error: 'asset_not_found' });
+    const templates = await templateAssetUsage(req.params.fileId);
+    const confirmedIds = Array.isArray(req.body?.confirmedTemplateIds) ? req.body.confirmedTemplateIds.map(String) : [];
+    if (templates.some(template => !confirmedIds.includes(String(template.id)))) return res.status(409).json({ ok: false, error: 'asset_in_use', templates });
+    await drive.files.update({ fileId: req.params.fileId, requestBody: { trashed: true }, supportsAllDrives: true });
+    return res.json({ ok: true });
+  } catch (err) { console.error('Asset deletion failed:', err); return res.status(503).json({ ok: false, error: 'asset_delete_or_usage_check_failed' }); }
+});
+
 app.delete('/admin/templates/background-assets/:fileId', ensureAdminAuth, async (req, res) => {
   try {
-    const { fileId } = req.params;
-    if (!fileId) {
-      return res.status(400).json({ ok: false, error: 'missing_file_id' });
-    }
-
-    await drive.files.update({
-      fileId,
-      requestBody: { trashed: true },
-      supportsAllDrives: true,
-    });
-
-    res.json({ ok: true });
-  } catch (err) {
-    console.error('Error deleting template background asset:', err);
-    res.status(500).json({ ok: false, error: 'delete_background_asset_failed' });
-  }
+    if (!(await templateLibraryFile('background', req.params.fileId))) return res.status(404).json({ ok: false, error: 'asset_not_found' });
+    const templates = await templateAssetUsage(req.params.fileId);
+    if (templates.length) return res.status(409).json({ ok: false, error: 'asset_in_use', templates });
+    await drive.files.update({ fileId: req.params.fileId, requestBody: { trashed: true }, supportsAllDrives: true });
+    return res.json({ ok: true });
+  } catch (err) { return res.status(503).json({ ok: false, error: 'usage_unavailable' }); }
 });
 
 app.post('/admin/templates/:id(\\d+)/flattened-overlay', ensureAdminAuth, multer({ storage: multer.memoryStorage() }).single('file'), async (req, res) => {

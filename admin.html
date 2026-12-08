@@ -1565,6 +1565,13 @@
     letter-spacing: 0.02em;
     font-size: 0.8rem;
   }
+  .background-picker-list { display: flex; flex-direction: column; gap: .45rem; }
+  .background-picker-list > div[hidden] { display: none !important; }
+  .background-picker-thumbnail { width: 4.5rem; height: 2.55rem; object-fit: cover; border-radius: .35rem; flex-shrink: 0; background: var(--secondary); }
+  .background-picker-list > div { position: relative; }
+  .background-picker-list > div:hover .background-picker-thumbnail, .background-picker-list > div:focus-within .background-picker-thumbnail { transform: scale(2.1); transform-origin: left center; z-index: 4; box-shadow: 0 8px 25px #0009; }
+  .background-picker-pagination { display: flex; align-items: center; justify-content: space-between; gap: .5rem; color: var(--muted-foreground); font-size: .75rem; }
+  .background-picker-pagination .btn-ghost { min-height: 2rem; padding: .4rem .7rem; }
   .template-picker-content + .btn-ghost { flex-shrink: 0; }
 
   .template-name-title {
@@ -1968,6 +1975,26 @@
   :root[data-theme="light"] .template-preview-overlay {
     background: hsla(220, 33%, 97%, 0.95);
   }
+
+  .templates-nav-group { position: relative; }
+  .templates-nav-group .nav-item { width: 100%; }
+  .asset-nav-item { display: none; width: calc(100% - 1rem); margin: 0 0 .35rem 1rem; align-items: center; gap: .55rem; padding: .5rem .65rem; border: 0; border-radius: .5rem; color: var(--muted-foreground); background: transparent; cursor: pointer; text-align: left; font-size: .75rem; }
+  .asset-nav-item svg { width: 1rem; height: 1rem; }
+  .templates-nav-group:hover .asset-nav-item, .templates-nav-group:focus-within .asset-nav-item { display: flex; }
+  .asset-nav-item:hover, .asset-nav-item:focus-visible { color: var(--primary); background: var(--secondary); }
+  .asset-folders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; }
+  .asset-folder { display: flex; align-items: center; gap: .65rem; padding: 1rem; color: var(--foreground); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; text-align: left; }
+  .asset-folder svg { color: var(--primary); width: 1.25rem; height: 1.25rem; }
+  .asset-folder:hover, .asset-folder.active { border-color: var(--primary); background: var(--secondary); }
+  .asset-library-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+  .asset-library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: .8rem; }
+  .asset-library-card { min-width: 0; overflow: hidden; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
+  .asset-library-preview { width: 100%; aspect-ratio: 16 / 10; display: flex; align-items: center; justify-content: center; border: 0; background: var(--secondary); cursor: pointer; padding: .4rem; }
+  .asset-library-preview img { width: 100%; height: 100%; object-fit: contain; }
+  .asset-library-name { display: block; padding: .65rem .7rem .2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; }
+  .asset-library-actions { display: flex; gap: .35rem; padding: .5rem; }
+  .asset-library-actions button { flex: 1; min-width: 0; min-height: 2rem; padding: .35rem; font-size: .65rem; letter-spacing: .05em; }
+  @media (max-width: 768px) { .asset-folders { gap: .4rem; } .asset-folder { flex-direction: column; align-items: flex-start; padding: .7rem; font-size: .7rem; } }
 
   .dashboard-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; flex: 1; min-height: 0; }
   .dashboard-review, .dashboard-gallery { display: flex; flex-direction: column; gap: .7rem; min-width: 0; min-height: 0; }
@@ -6750,7 +6777,10 @@
             <div class="nav-label">Dashboard</div>
             <button class="nav-item active" id="navDashboard"><span class="nav-item-label">DASHBOARD</span><span class="nav-item-icon"><i data-lucide="layout-dashboard"></i></span></button>
             <button class="nav-item" id="navApproved"><span class="nav-item-label">APPROVED PHOTOS</span><span class="nav-item-icon"><i data-lucide="images"></i></span></button>
+            <div class="templates-nav-group">
             <button class="nav-item" id="navTemplates"><span class="nav-item-label">MY TEMPLATES</span><span class="nav-item-icon"><i data-lucide="palette"></i></span></button>
+              <button class="asset-nav-item" id="navAssetLibrary" type="button"><i data-lucide="folder-open"></i><span>Asset Library</span></button>
+            </div>
             <button class="nav-item" id="navMetrics"><span class="nav-item-label">METRICS &amp; DATA</span><span class="nav-item-icon"><i data-lucide="chart-column-big"></i></span></button>
             <button class="nav-item" id="navReports"><span class="nav-item-label">EVENT REPORTS</span><span class="nav-item-icon"><i data-lucide="file-text"></i></span></button>
           </div>
@@ -6815,6 +6845,17 @@
             <div class="dashboard-gallery-caption">Live playlist preview · Screen timing may differ</div>
           </section>
           </div>
+          </div>
+
+          <div id="viewAssets" class="center-view" style="display:none;">
+            <div class="view-header"><div><div class="view-title">Asset Library</div><div class="view-subtitle">Manage backgrounds, logos and QR codes used in your templates.</div></div></div>
+            <div class="asset-folders" aria-label="Asset folders">
+              <button type="button" class="asset-folder active" data-asset-type="background"><i data-lucide="image"></i><span>Backgrounds</span></button>
+              <button type="button" class="asset-folder" data-asset-type="logo"><i data-lucide="shapes"></i><span>Logos</span></button>
+              <button type="button" class="asset-folder" data-asset-type="qr"><i data-lucide="qr-code"></i><span>QR Codes</span></button>
+            </div>
+            <div class="asset-library-toolbar"><div id="assetLibraryHeading" class="panel-title">Backgrounds</div><button id="assetLibraryUpload" type="button" class="btn-primary">Upload asset</button><input id="assetLibraryInput" type="file" hidden></div>
+            <div id="assetLibraryStatus" class="view-subtitle" aria-live="polite"></div><div id="assetLibraryGrid" class="asset-library-grid"></div>
           </div>
 
           <!-- APPROVED PHOTOS VIEW -->
@@ -7569,6 +7610,7 @@ Loading current event summary…
         <span>Templates</span>
       </button>
       <button id="mobileNavMetrics" class="mobile-nav-item" type="button" data-view="metrics" aria-label="Metrics &amp; Data"><i data-lucide="chart-column-big"></i><span>Metrics &amp; Data</span></button>
+      <button id="mobileNavAssets" class="mobile-nav-item" type="button"><i data-lucide="folder-open"></i><span>Asset Library</span></button>
       <button id="mobileNavReports" class="mobile-nav-item" type="button" data-view="reports" aria-label="Reports" title="Reports">
         <i data-lucide="file-text"></i>
         <span>Reports</span>
@@ -12945,7 +12987,7 @@ function hideReportLoading() {
       }
 
       // Hide all views
-      [viewDashboard, viewApproved, viewReports, viewMetrics, viewSettings, viewTemplates].forEach((view) => {
+      [viewDashboard, viewApproved, viewReports, viewMetrics, viewSettings, viewTemplates, document.getElementById("viewAssets")].forEach((view) => {
         if (view) {
           view.classList.remove("active");
           view.style.display = "none";
@@ -12989,6 +13031,10 @@ function hideReportLoading() {
               initSettingsAccordion();
             }, 200);
           }
+          break;
+        case "assets":
+          targetView = document.getElementById("viewAssets");
+          loadAssetLibrary();
           break;
         case "templates":
           targetView = viewTemplates;
@@ -13964,12 +14010,13 @@ function hideReportLoading() {
       isDefault: true,
     };
 
-    const logoAssets = [
+    const defaultLogoAssets = [
       { value: "Assets/Templates/SomosMayaguez.png", label: "Somos Mayaguez" },
       { value: "Assets/Templates/SomosMayaguezFull.png", label: "Somos Mayaguez Full" },
       { value: "Assets/Templates/SomosMayaguezLeft.png", label: "Somos Mayaguez Left" },
     ];
 
+    let logoAssets = defaultLogoAssets.slice();
     let backgroundAssets = [DEFAULT_BACKGROUND_ASSET];
     let qrAssets = [];
     let pendingBackgroundFile = null;
@@ -14910,7 +14957,11 @@ function hideReportLoading() {
         if (requestId !== templateSidebarRequestId) {
           return;
         }
-        const templates = (data.templates || []).filter((template) => template && template.isActive);
+        await syncCurrentActiveTemplateId();
+        const templates = (data.templates || []).filter((template) => template && template.isActive).sort((a, b) => {
+          const activeDifference = Number(String(b.id) === String(currentActiveTemplateId)) - Number(String(a.id) === String(currentActiveTemplateId));
+          return activeDifference || (Date.parse(b.updatedAt || b.createdAt) || 0) - (Date.parse(a.updatedAt || a.createdAt) || 0);
+        });
         latestTemplateCatalog = templates.slice();
         lastKnownTemplateCount = templates.length;
         clearTemplateListSkeleton();
@@ -14952,7 +15003,7 @@ function hideReportLoading() {
               <span class="template-card-icon" aria-hidden="true"><i data-lucide="layout-template"></i></span>
               <div class="template-library-item-copy">
                 <span class="template-library-item-name">${escapeHtml(template.name || "Untitled template")}</span>
-                <span class="template-library-item-meta">${template.createdAt ? new Date(template.createdAt).toLocaleDateString() : "Saved template"}</span>
+                <span class="template-library-item-meta">${(template.updatedAt || template.createdAt) ? new Date(template.updatedAt || template.createdAt).toLocaleDateString() : "Saved template"}</span>
               </div>
               <button type="button" class="template-library-item-rename" aria-label="Rename ${escapeHtml(template.name || "template")}">
                 <i data-lucide="square-pen"></i>
@@ -15026,7 +15077,7 @@ function hideReportLoading() {
     async function loadBackgroundAssets() {
       backgroundAssets = [DEFAULT_BACKGROUND_ASSET];
       try {
-        const res = await fetch(`${BASE_URL}/admin/templates/background-assets`, {
+        const res = await fetch(`${BASE_URL}/admin/asset-library/background`, {
           headers: withAdminHeaders(),
         });
         if (res.status === 401 || res.status === 403) {
@@ -15048,6 +15099,16 @@ function hideReportLoading() {
       } catch (err) {
         console.error("Error loading background assets:", err);
       }
+    }
+
+    async function loadLogoAssets() {
+      logoAssets = defaultLogoAssets.slice();
+      try {
+        const response = await fetch(`${BASE_URL}/admin/asset-library/logo`, { headers: withAdminHeaders() });
+        if (!response.ok) throw new Error("logo_assets_load_failed");
+        const data = await response.json();
+        logoAssets.push(...(data.assets || []).map(asset => ({ type: "uploaded", value: asset.id, label: asset.name || "Uploaded logo" })));
+      } catch (err) { console.error("Error loading logo assets:", err); }
     }
 
     async function loadQrAssets() {
@@ -15618,8 +15679,21 @@ function hideReportLoading() {
       requirements.innerHTML = `Background requirements: upload a horizontal PNG or JPEG that is exactly ${TEMPLATE_STAGE_WIDTH} x ${TEMPLATE_STAGE_HEIGHT}. The user photo always sits in the centered ${TEMPLATE_PHOTO_WIDTH} x ${TEMPLATE_PHOTO_HEIGHT} photo layer above the background and below any logos.`;
       content.appendChild(requirements);
 
-      // Preloaded backgrounds
-      backgroundAssets.forEach((asset) => {
+      // Keep the most recently chosen assets first, followed by newly uploaded ones.
+      let recent = [];
+      try { recent = JSON.parse(localStorage.getItem("recentTemplateBackgrounds") || "[]"); } catch (_) {}
+      if (!Array.isArray(recent)) recent = [];
+      const orderedAssets = backgroundAssets.slice().sort((a, b) => {
+        const ai = recent.indexOf(a.value), bi = recent.indexOf(b.value);
+        if (ai >= 0 || bi >= 0) return (ai < 0 ? Infinity : ai) - (bi < 0 ? Infinity : bi);
+        return (Date.parse(b.createdTime) || 0) - (Date.parse(a.createdTime) || 0);
+      });
+      const list = document.createElement("div");
+      list.className = "background-picker-list";
+      content.appendChild(list);
+      let page = 0;
+      const rows = [];
+      orderedAssets.forEach((asset) => {
         const row = document.createElement("div");
         row.style.cssText = "display:flex; align-items:center; gap:0.5rem;";
 
@@ -15628,7 +15702,14 @@ function hideReportLoading() {
         btn.style.cssText = "flex:1; width: 100%; text-align: left; padding: 0.75rem 1rem;";
         btn.textContent = asset.label;
         btn.title = asset.label;
+        const preview = document.createElement("img");
+        preview.className = "background-picker-thumbnail";
+        preview.alt = "";
+        preview.loading = "lazy";
+        preview.src = asset.type === "uploaded" ? buildAdminTemplateAssetUrl(asset.value) : asset.value;
+        row.appendChild(preview);
         btn.addEventListener("click", () => {
+          try { localStorage.setItem("recentTemplateBackgrounds", JSON.stringify([asset.value, ...recent.filter(value => value !== asset.value)].slice(0, 100))); } catch (_) {}
           if (asset.type === "uploaded") {
             setTemplateBackgroundSource({
               type: "uploaded",
@@ -15648,55 +15729,23 @@ function hideReportLoading() {
         });
         row.appendChild(btn);
 
-        if (!asset.isDefault && asset.type === "uploaded") {
-          const deleteBtn = document.createElement("button");
-          deleteBtn.type = "button";
-          deleteBtn.className = "template-toolbar-btn template-toolbar-btn-danger";
-          deleteBtn.setAttribute("aria-label", `Delete ${asset.label}`);
-          deleteBtn.style.cssText = "padding: 0.75rem; min-width: 46px;";
-          deleteBtn.innerHTML = lucideIcon("trash-2");
-          deleteBtn.addEventListener("click", async (e) => {
-            e.stopPropagation();
-            const confirmed = await appConfirm(`Delete background "${asset.label}"?`, {
-              title: "Delete Background",
-              tone: "error",
-              confirmLabel: "Delete",
-              cancelLabel: "Cancel",
-              confirmStyle: "danger",
-            });
-            if (!confirmed) return;
-            try {
-              const res = await fetch(`${BASE_URL}/admin/templates/background-assets/${encodeURIComponent(asset.value)}`, {
-                method: "DELETE",
-                headers: withAdminHeaders(),
-              });
-              if (res.status === 401 || res.status === 403) {
-                showLock("Session expired. Enter the access code.");
-                return;
-              }
-              const data = await res.json();
-              if (!res.ok || !data.ok) {
-                throw new Error("delete_background_failed");
-              }
-              if (templateBackgroundImg && templateBackgroundImg.dataset.backgroundType === "uploaded" && templateBackgroundImg.dataset.backgroundValue === asset.value) {
-                setTemplateBackgroundSource();
-                markTemplateDirty();
-              }
-              document.body.removeChild(overlay);
-              await showBackgroundOverlay();
-            } catch (err) {
-              console.error("Error deleting background asset:", err);
-              await appAlert("Failed to delete background image.", {
-                title: "Delete Failed",
-                tone: "error",
-              });
-            }
-          });
-          row.appendChild(deleteBtn);
-        }
-
-        content.appendChild(row);
+        rows.push(row);
+        list.appendChild(row);
       });
+      const pagination = document.createElement("div");
+      pagination.className = "background-picker-pagination";
+      const prev = document.createElement("button"), next = document.createElement("button"), status = document.createElement("span");
+      prev.type = next.type = "button"; prev.className = next.className = "btn-ghost";
+      prev.textContent = "Previous"; next.textContent = "Next";
+      function renderPage() {
+        const pages = Math.max(1, Math.ceil(rows.length / 10));
+        rows.forEach((row, index) => { row.hidden = Math.floor(index / 10) !== page; });
+        status.textContent = `Page ${page + 1} of ${pages}`;
+        prev.disabled = page === 0; next.disabled = page >= pages - 1;
+      }
+      prev.addEventListener("click", () => { if (page > 0) { page--; renderPage(); } });
+      next.addEventListener("click", () => { if ((page + 1) * 10 < rows.length) { page++; renderPage(); } });
+      pagination.append(prev, status, next); content.appendChild(pagination); renderPage();
 
       // Upload button
       const uploadBtn = document.createElement("button");
@@ -15738,6 +15787,7 @@ function hideReportLoading() {
       if (!(await ensureLogoLayerCapacity())) {
         return;
       }
+      await loadLogoAssets();
 
       const overlay = document.createElement("div");
       overlay.className = "template-name-overlay";
@@ -15770,7 +15820,8 @@ function hideReportLoading() {
         btn.addEventListener("click", async () => {
           if (!(await ensureLogoLayerCapacity())) return;
           try {
-            await addLogoToCanvas(asset.value);
+            const assetSrc = asset.type === "uploaded" ? buildAdminTemplateAssetUrl(asset.value) : asset.value;
+            await addLogoToCanvas(assetSrc, null, null, null, null, asset.type === "uploaded" ? { type: "uploaded", value: asset.value } : {});
             markTemplateDirty();
             document.body.removeChild(overlay);
           } catch (err) {
@@ -16063,6 +16114,60 @@ function hideReportLoading() {
         throw new Error(`${label} must be no larger than ${maxWidth} x ${maxHeight}px.`);
       }
     }
+
+    let currentAssetFolder = "background";
+    const assetFolderNames = { background: "Backgrounds", logo: "Logos", qr: "QR Codes" };
+    function openAssetLibrary() { setActiveNav(navTemplates); switchView("assets"); }
+    document.getElementById("navAssetLibrary")?.addEventListener("click", openAssetLibrary);
+    document.getElementById("mobileNavAssets")?.addEventListener("click", () => { document.getElementById("mobileMenuDialog").close(); openAssetLibrary(); });
+    document.querySelectorAll(".asset-folder").forEach(button => button.addEventListener("click", () => {
+      currentAssetFolder = button.dataset.assetType;
+      document.querySelectorAll(".asset-folder").forEach(folder => folder.classList.toggle("active", folder === button));
+      loadAssetLibrary();
+    }));
+    async function loadAssetLibrary() {
+      const type = currentAssetFolder, grid = document.getElementById("assetLibraryGrid"), status = document.getElementById("assetLibraryStatus");
+      if (!grid || !adminToken) return;
+      document.getElementById("assetLibraryHeading").textContent = assetFolderNames[type];
+      status.textContent = "Loading assets…"; grid.replaceChildren();
+      try {
+        const res = await fetch(`${BASE_URL}/admin/asset-library/${type}`, { headers: withAdminHeaders() });
+        const data = await res.json(); if (!res.ok || !data.ok) throw new Error("Unable to load assets.");
+        if (type !== currentAssetFolder) return;
+        status.textContent = data.assets.length ? `${data.assets.length} assets` : "No uploaded assets yet.";
+        for (const asset of data.assets) {
+          const card = document.createElement("article"); card.className = "asset-library-card";
+          const preview = document.createElement("button"); preview.type = "button"; preview.className = "asset-library-preview"; preview.setAttribute("aria-label", `View ${asset.name}`);
+          const image = document.createElement("img"); image.loading = "lazy"; image.src = buildAdminTemplateAssetUrl(asset.id); image.alt = asset.name; preview.appendChild(image);
+          preview.addEventListener("click", () => { const overlay = document.createElement("div"); overlay.className = "template-name-overlay"; const panel = document.createElement("div"); panel.className = "template-name-panel"; const title = document.createElement("div"); title.className = "template-name-title"; title.textContent = asset.name; const large = document.createElement("img"); large.src = image.src; large.alt = asset.name; large.style.cssText = "width:100%;max-height:60vh;object-fit:contain;"; const close = document.createElement("button"); close.className = "btn-ghost"; close.textContent = "Close"; close.addEventListener("click", () => overlay.remove()); panel.append(title, large, close); overlay.appendChild(panel); overlay.addEventListener("click", event => { if (event.target === overlay) overlay.remove(); }); document.body.appendChild(overlay); });
+          const name = document.createElement("span"); name.className = "asset-library-name"; name.textContent = asset.name; name.title = asset.name;
+          const actions = document.createElement("div"); actions.className = "asset-library-actions";
+          const rename = document.createElement("button"); rename.className = "btn-ghost"; rename.textContent = "Rename";
+          rename.addEventListener("click", async () => { const newName = await appPrompt("Enter a new name for this asset.", { title: "Rename Asset", value: asset.name, confirmLabel: "Rename" }); if (!newName || newName.trim() === asset.name) return; try { const response = await fetch(`${BASE_URL}/admin/asset-library/${type}/${encodeURIComponent(asset.id)}`, { method: "PATCH", headers: withAdminHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ name: newName.trim() }) }); if (!response.ok) throw new Error(); await loadAssetLibrary(); } catch (_) { await appAlert("Could not rename this asset.", { title: "Rename Failed", tone: "error" }); } });
+          const remove = document.createElement("button"); remove.className = "btn-ghost"; remove.textContent = "Delete";
+          remove.addEventListener("click", async () => { try {
+            const url = `${BASE_URL}/admin/asset-library/${type}/${encodeURIComponent(asset.id)}`;
+            const check = await fetch(`${url}/usage`, { headers: withAdminHeaders() }); const usage = await check.json(); if (!check.ok || !usage.ok) throw new Error("Cannot verify which templates use this asset. Try again later.");
+            const names = usage.templates.map(template => template.name);
+            const message = names.length ? `Removing ${asset.name} may affect these saved templates:\n${names.join("\n")}\n\nDelete this asset?` : `Delete ${asset.name} from the asset library?`;
+            if (!(await appConfirm(message, { title: "Delete Asset", tone: "error", confirmLabel: "Delete", confirmStyle: "danger" }))) return;
+            const response = await fetch(url, { method: "DELETE", headers: withAdminHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ confirmedTemplateIds: usage.templates.map(template => String(template.id)) }) });
+            if (!response.ok) throw new Error("The asset could not be deleted. Please try again."); await loadAssetLibrary();
+          } catch (err) { await appAlert(err.message || "Could not delete this asset.", { title: "Delete Failed", tone: "error" }); } });
+          actions.append(rename, remove); card.append(preview, name, actions); grid.appendChild(card);
+        }
+      } catch (err) { if (type === currentAssetFolder) status.textContent = "Could not load assets. Please try again."; }
+    }
+    document.getElementById("assetLibraryUpload")?.addEventListener("click", () => { const input = document.getElementById("assetLibraryInput"); input.accept = currentAssetFolder === "background" ? "image/png,image/jpeg" : currentAssetFolder === "qr" ? "image/png,image/jpeg,image/svg+xml" : "image/png,image/jpeg,image/webp,image/svg+xml"; input.click(); });
+    document.getElementById("assetLibraryInput")?.addEventListener("change", async event => {
+      const file = event.target.files?.[0], type = currentAssetFolder; if (!file) return;
+      try {
+        if (type === "background") await validateTemplateBackgroundFile(file); else if (type === "logo") await validateTemplateLogoFile(file); else await validateTemplateQrFile(file);
+        let label = ""; if (type === "qr") { label = await appPrompt("What is this QR code for?", { title: "Name QR Code", value: file.name.replace(/\.[^.]+$/, ""), confirmLabel: "Upload" }); if (!label) return; }
+        document.getElementById("assetLibraryStatus").textContent = "Uploading…";
+        await uploadTemplateAsset(file, type, label); await loadAssetLibrary();
+      } catch (err) { await appAlert(err.message || "Could not upload asset.", { title: "Upload Failed", tone: "error" }); } finally { event.target.value = ""; }
+    });
 
     async function validateTemplateBackgroundFile(file) {
       await validateTemplateRasterAsset(file, {
