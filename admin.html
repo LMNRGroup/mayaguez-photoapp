@@ -3948,6 +3948,8 @@
     color: var(--foreground);
   }
 
+  #reportRetryBtn[hidden] { display: none; }
+
   .btn-ghost:hover {
     background: var(--secondary);
     border-color: var(--primary);
@@ -6735,6 +6737,7 @@ Loading current event summary…
             </pre>
 
             <div class="view-actions">
+              <button id="reportRetryBtn" class="btn-ghost" type="button" hidden>RETRY REPORT</button>
               <button id="reportDownloadBtn" class="btn-ghost">
                 <span class="btn-inline-content">
                   <i data-lucide="download"></i>
@@ -17745,6 +17748,8 @@ function closeReportOverlay() {
 
 async function loadReportPreview(options = {}) {
   const { silent = false } = options;
+  const retryButton = document.getElementById("reportRetryBtn");
+  if (retryButton) retryButton.hidden = true;
   reportPreviewValid = false;
   if (reportDownloadBtn) reportDownloadBtn.disabled = true;
   if (!adminToken) {
@@ -17770,7 +17775,8 @@ async function loadReportPreview(options = {}) {
     }
 
     if (!res.ok) {
-      latestReportPreviewText = "Could not load the report preview. Please try again.";
+      latestReportPreviewText = "Report temporarily unavailable. Download is disabled until the report loads. Wait a moment, then select Retry Report.";
+      if (retryButton) retryButton.hidden = false;
       if (reportPreview) {
         reportPreview.textContent = latestReportPreviewText;
       }
@@ -17791,6 +17797,7 @@ async function loadReportPreview(options = {}) {
       if (preview) preview.textContent = latestReportPreviewText;
     } else {
       latestReportPreviewText = "No report text was returned by the server.";
+      if (retryButton) retryButton.hidden = false;
       if (reportPreview) {
         reportPreview.textContent = latestReportPreviewText;
       }
@@ -17799,7 +17806,8 @@ async function loadReportPreview(options = {}) {
     }
   } catch (err) {
     console.error("Error fetching report preview", err);
-    latestReportPreviewText = "Error loading the report preview. Please try again.";
+    latestReportPreviewText = "Report temporarily unavailable. Download is disabled until the report loads. Wait a moment, then select Retry Report.";
+    if (retryButton) retryButton.hidden = false;
     if (reportPreview) {
       reportPreview.textContent = latestReportPreviewText;
     }
@@ -17809,6 +17817,8 @@ async function loadReportPreview(options = {}) {
     hideReportLoading();
   }
 }
+
+document.getElementById("reportRetryBtn")?.addEventListener("click", () => loadReportPreview());
 
 function downloadCurrentReportPreview() {
   if (!adminToken) {
