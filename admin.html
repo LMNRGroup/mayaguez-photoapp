@@ -12591,18 +12591,18 @@ function hideReportLoading() {
       return;
     }
 
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-
     let data = {};
     try {
       data = await res.json();
     } catch (_) {}
 
-    const text =
-      (data && data.reportText) ||
-      "Event report generated and sent to the configured email.";
+    if (!res.ok || !data.ok || !data.sent || !data.reportText) {
+      throw new Error(data.error === "mail_not_configured"
+        ? "Report email is not configured. The report has not been sent."
+        : "The report could not be emailed. Please try again.");
+    }
+
+    const text = data.reportText;
 
     latestReportPreviewText = text;
     reportPreviewValid = Boolean(data && data.reportText);
@@ -12614,11 +12614,7 @@ function hideReportLoading() {
     showToast("Event report generated and emailed.", "success");
   } catch (err) {
     console.error("Error generating event report", err);
-    if (reportPreview) {
-      reportPreview.textContent =
-        "Could not generate the event report. Please try again.";
-    }
-    showToast("Could not generate the event report.", "error");
+    showToast(err.message || "Could not generate the event report.", "error");
   } finally {
     setButtonLoading(reportGenerateBtn, "Generating...", false);
   }

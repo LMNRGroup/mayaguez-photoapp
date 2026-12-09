@@ -3479,10 +3479,10 @@ app.get('/session-report-preview', ensureAdminAuth,
 });
 
 // ---------- DAILY REPORT EMAIL (uses Sheet data) ----------
-async function sendSessionReportEmailFromSheet() {
+async function sendSessionReportEmailFromSheet({ sendEmpty = false } = {}) {
   if (!mailTransporter) {
     console.log('Mail transporter not configured, skipping report email.');
-    return;
+    return { sent: false, reason: 'mail_not_configured' };
   }
 
   const {
@@ -3494,9 +3494,9 @@ async function sendSessionReportEmailFromSheet() {
   } = await getTodayStatsFromSheet();
 
   const totalEvents = visits + forms + uploads;
-  if (totalEvents === 0) {
+  if (totalEvents === 0 && !sendEmpty) {
     console.log('No activity today in sheet, skipping report email.');
-    return;
+    return { sent: false, reason: 'no_activity' };
   }
 
   const prime = computePrimeHour(eventsForPrimeHour);
@@ -3620,7 +3620,7 @@ async function sendSessionReportEmailFromSheet() {
   </body>
 </html>`;
 
-  await mailTransporter.sendMail({
+  const delivery = await mailTransporter.sendMail({
     from: `"Luminar Apps" <${process.env.MAIL_FROM || process.env.MAIL_USER}>`,
     to: process.env.MAIL_TO || process.env.MAIL_USER,
     subject,
@@ -3634,7 +3634,12 @@ async function sendSessionReportEmailFromSheet() {
     ]
   });
 
+  if (!delivery.accepted || delivery.accepted.length === 0) {
+    throw new Error('report_recipient_not_accepted');
+  }
+
   console.log('Daily session report email sent (from Sheets data).');
+  return { sent: true, reportText: textReport };
 }
 
 // ---------- ROUTES ----------
@@ -5645,8 +5650,8 @@ function ensureCronAuth(req, res, next) {
 app.get('/session-report-daily', ensureCronAuth, async (req, res) => {
   try {
     console.log('Daily cron hit: /session-report-daily');
-    await sendSessionReportEmailFromSheet();
-    res.json({ ok: true });
+    const result = await sendSessionReportEmailFromSheet();
+    res.json({ ok: true, ...result });
   } catch (e) {
     console.error('Error sending daily session report:', e);
     res.status(500).json({ ok: false, error: 'report_failed' });
@@ -5656,8 +5661,9 @@ app.get('/session-report-daily', ensureCronAuth, async (req, res) => {
 // Manual trigger for debugging (you can POST from Postman / curl)
 app.post('/session-report-now', ensureAdminAuth, async (req, res) => {
   try {
-    await sendSessionReportEmailFromSheet();
-    res.json({ ok: true });
+    const result = await sendSessionReportEmailFromSheet({ sendEmpty: true });
+    if (!result.sent) return res.status(503).json({ ok: false, error: result.reason });
+    res.json({ ok: true, ...result });
   } catch (e) {
     console.error('Error sending manual session report:', e);
     res.status(500).json({ ok: false, error: 'report_failed' });
