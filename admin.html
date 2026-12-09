@@ -707,6 +707,15 @@
     overflow-x: hidden;
   }
 
+  /* Accordions must retain their natural height inside the scrolling column. */
+  #viewSettings .settings-section { flex: 0 0 auto; min-width: 0; }
+  #viewSettings .settings-section-header { gap: .8rem; }
+  #viewSettings .settings-section-heading { flex: 1 1 auto; }
+  #viewSettings .settings-section-summary { white-space: normal; overflow-wrap: anywhere; }
+  #viewSettings .settings-actions, #viewSettings .settings-reload-action { flex: 0 0 auto; }
+  .settings-reload-action { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; }
+  .settings-reload-action .btn-secondary { min-height: 2.75rem; letter-spacing: .08em; }
+
   /* Approved photos view styling */
   #viewApproved {
     display: flex;
@@ -6223,6 +6232,7 @@
     }
 
     .settings-row {
+      flex-direction: row;
       justify-content: flex-start;
       align-items: center;
       gap: 0.75rem;
@@ -6518,6 +6528,8 @@
   #mobileMenuToggle svg { width: 20px; height: 20px; }
   @media (max-width: 768px) {
     .mobile-bottom-nav { left: 50%; right: auto; width: auto; transform: translateX(-50%); padding: 0 0 calc(.75rem + env(safe-area-inset-bottom)); background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+    #viewSettings .settings-content { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+    .settings-reload-action .btn-secondary { width: 100%; }
   }
 
   /* Readable workspace that grows with the window, without scaling canvases. */
@@ -7189,80 +7201,11 @@ Loading current event summary…
                 </div>
               </div>
 
-              <div id="settingsGalleryPlayerSection" class="settings-section" data-mobile-mode="action">
-                <div id="settingsGalleryPlayerHeader" class="settings-section-header">
-                  <div class="settings-section-heading">
-                    <div class="settings-section-title">RELOAD GALLERY PLAYER</div>
-                    <div id="settingsGalleryPlayerSummary" class="settings-section-summary">Request a live gallery refresh.</div>
-                  </div>
-                  <div class="settings-section-action-icon" aria-hidden="true">
-                    <i data-lucide="refresh-cw"></i>
-                  </div>
-                  <svg class="settings-section-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="6 9 12 15 18 9"></polyline>
-                  </svg>
-                </div>
-                <div class="settings-section-content">
-                  <div class="settings-grid">
-                    <div class="settings-help">The live Raspberry Pi gallery now stays in one stable playback mode: approved photos, direct image URLs, and one published flattened overlay image. Template editing remains here in Admin only.</div>
-                  </div>
-
-                  <div class="settings-actions" style="margin-top: 1rem;">
-                    <button id="settingsReloadGalleryPlayerBtn" class="btn-secondary" type="button">
-                      <span class="btn-inline-content">
-                        <i data-lucide="refresh-cw"></i>
-                        <span>RELOAD GALLERY PLAYER</span>
-                      </span>
-                    </button>
-                  </div>
-                  <div id="settingsGalleryRuntimeCommandStatus" class="settings-help" style="margin-top: 0.85rem;">No gallery reload command issued yet.</div>
-                </div>
-              </div>
-
-              <div id="settingsSystemToolsSection" class="settings-section" data-mobile-mode="tools">
-                <div id="settingsSystemToolsHeader" class="settings-section-header">
-                  <div class="settings-section-heading">
-                    <div class="settings-section-title">SYSTEM TOOLS</div>
-                    <div id="settingsSystemToolsSummary" class="settings-section-summary">Tap to open logs, devices, health, and activity.</div>
-                  </div>
-                  <div class="settings-section-action-icon" aria-hidden="true">
-                    <i data-lucide="wrench"></i>
-                  </div>
-                  <svg class="settings-section-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="6 9 12 15 18 9"></polyline>
-                  </svg>
-                </div>
-                <div class="settings-section-content">
-                  <div class="settings-grid">
-                    <div class="settings-help">Open the operational tools here on mobile instead of keeping them pinned on every screen.</div>
-                    <div class="settings-tool-grid">
-                      <button id="settingsOpenEventLogsBtn" class="btn-ghost settings-tool-btn" type="button">
-                        <span class="btn-inline-content">
-                          <i data-lucide="scroll-text"></i>
-                          <span>EVENT LOGS</span>
-                        </span>
-                      </button>
-                      <button id="settingsOpenDevicesBtn" class="btn-ghost settings-tool-btn" type="button">
-                        <span class="btn-inline-content">
-                          <i data-lucide="monitor-play"></i>
-                          <span>LIVE DEVICES</span>
-                        </span>
-                      </button>
-                      <button id="settingsOpenHealthBtn" class="btn-ghost settings-tool-btn" type="button">
-                        <span class="btn-inline-content">
-                          <i data-lucide="heart-pulse"></i>
-                          <span>SYSTEM HEALTH</span>
-                        </span>
-                      </button>
-                      <button id="settingsOpenActivityBtn" class="btn-ghost settings-tool-btn" type="button">
-                        <span class="btn-inline-content">
-                          <i data-lucide="chart-line"></i>
-                          <span>ACTIVITY</span>
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
+              <div class="settings-reload-action">
+                <button id="settingsReloadGalleryPlayerBtn" class="btn-secondary" type="button">
+                  <span class="btn-inline-content"><i data-lucide="refresh-cw"></i><span>RELOAD GALLERY PLAYER</span></span>
+                </button>
+                <div id="settingsGalleryRuntimeCommandStatus" class="settings-help">No gallery reload command issued yet.</div>
               </div>
 
               <div id="settingsIntroSection" class="settings-section" data-mobile-mode="overlay">
@@ -18690,7 +18633,6 @@ if (reportDownloadBtn) {
         ticketEnabled: settingsTicketEnabled.checked,
         galleryDisplayLimit: galleryDisplayLimit,
         activeTemplateId: settingsActiveTemplateId ? settingsActiveTemplateId.value : "",
-        galleryRuntimeCommand: normalizeGalleryRuntimeCommand(DEFAULT_GALLERY_RUNTIME_COMMAND),
         intro: {
           title: settingsIntroTitle.value.trim(),
           subtitle: settingsIntroSubtitle.value.trim(),
@@ -18901,6 +18843,15 @@ if (reportDownloadBtn) {
           return;
         }
 
+        if (settingsGalleryDisplayLimit.value === "custom") {
+          const customCount = Number(settingsGalleryDisplayCustom.value);
+          if (!Number.isInteger(customCount) || customCount < 1 || customCount > 1000) {
+            showToast("Enter a whole number from 1 to 1000 for the playlist.", "error");
+            settingsGalleryDisplayCustom.focus();
+            return;
+          }
+        }
+
         const confirmSave = await appConfirm(
           "Apply these changes to the live public app now?",
           {
@@ -18930,7 +18881,7 @@ if (reportDownloadBtn) {
       }
 
       const confirmReload = await appConfirm(
-        "Request a gallery webpage reload on connected displays without rebooting the Pi?",
+        "Reload the gallery on connected displays?",
         {
           title: "Reload Gallery Player",
           tone: "primary",
