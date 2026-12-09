@@ -2035,7 +2035,7 @@ async function writeTemplateToSheet(name, templateData, isActive = true) {
   if (!TEMPLATES_SHEET_ID) return null;
 
   try {
-    const ready = await ensureTemplatesSheet();
+    const ready = await ensureTemplatesSheetHeaders();
     if (!ready) return null;
 
     // Read existing to find next row
@@ -2136,12 +2136,14 @@ const jwtClient = new google.auth.JWT(
 const drive = google.drive({ version: 'v3', auth: jwtClient });
 const sheets = google.sheets({ version: 'v4', auth: jwtClient });
 
-ensureSessionSheetFileIdHeader().catch((err) => {
-  console.warn('Unable to ensure session sheet file_id header:', err.message || err);
-});
-
-hydrateSettingsFromSheet().catch((err) => {
-  console.warn('Unable to hydrate settings on startup:', err.message || err);
+// Image requests do not need settings. Avoid initializing Sheets for every
+// server instance created to stream a thumbnail or gallery image.
+app.use((req, res, next) => {
+  const isImage = /^\/admin\/photo\/[^/]+(?:\/thumbnail)?\/?$/.test(req.path) ||
+    /^\/gallery\/photo\/[^/]+\/?$/.test(req.path) ||
+    /^\/admin\/templates\/asset\/[^/]+\/?$/.test(req.path);
+  if (isImage || settingsLoadedFromSheet) return next();
+  hydrateSettingsFromSheet().then(() => next()).catch(next);
 });
 
 // Extract ticket number from a filename "T"
@@ -5849,9 +5851,7 @@ async function ensureTemplatesSheetHeaders() {
   }
 }
 
-// Initialize templates sheet on startup
-ensureTemplatesSheetHeaders().catch(() => {});
-ensureMetricsSheetHeaders().catch(() => {});
+// Template and metrics headers are initialized by their respective write paths.
 
 // List all templates
 app.get('/admin/templates', ensureAdminAuth, async (req, res) => {
