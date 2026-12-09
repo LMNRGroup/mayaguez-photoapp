@@ -2033,6 +2033,13 @@
   .activity-detail span { font-size: .65rem; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .1em; }
   #activityOverlayChart .activity-point { pointer-events: all; cursor: crosshair; }
   #activityOverlayChart .activity-point:hover, #activityOverlayChart .activity-point:focus { r: 5; }
+  .activity-chart .activity-point { transform-box: fill-box; transform-origin: center; transform: scaleX(var(--activity-point-x-scale, 1)); }
+  @media (min-width: 769px) {
+    #activityOverlay .event-logs-modal { width: min(96vw, 1400px); max-height: 94dvh; }
+    #activityOverlay .activity-details { margin-bottom: .6rem; }
+    #activityOverlay .activity-hour-details { grid-template-columns: repeat(auto-fit, minmax(85px, 1fr)); margin-top: .6rem; }
+    #activityOverlay .activity-hour { padding: .4rem .5rem; }
+  }
   .activity-hour-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); gap: .4rem; margin-top: 1rem; }
   .activity-hour { padding: .55rem; border: 1px solid var(--border); border-radius: .5rem; color: var(--foreground); background: var(--card); font-size: .75rem; text-align: left; }
   .activity-hour:hover, .activity-hour:focus-visible { border-color: var(--primary); transform: translateY(-2px); }
@@ -9718,6 +9725,17 @@ function hideGlobalLoader() {
     function renderActivityBarsInto(targets, counts, currentHour) {
       if (!targets?.chart || !targets?.xAxis || !targets?.yAxis) return;
       if (!Array.isArray(counts) || counts.length !== 24) return;
+
+      if (!targets.chart.activityResizeObserver && typeof ResizeObserver !== "undefined") {
+        const chart = targets.chart;
+        chart.activityResizeObserver = new ResizeObserver(([entry]) => {
+          const { width, height } = entry.contentRect;
+          if (width > 0 && height > 0) {
+            chart.style.setProperty("--activity-point-x-scale", String((height / 140) / (width / 300)));
+          }
+        });
+        chart.activityResizeObserver.observe(chart);
+      }
 
       const expanded = targets.chart.id === "activityOverlayChart";
       const hours = expanded ? Array.from({ length: currentHour + 1 }, (_, hour) => hour) : Array.from({ length: Math.min(6, currentHour + 1) }, (_, index) => Math.max(0, currentHour - 5) + index);
