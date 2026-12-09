@@ -6915,7 +6915,7 @@
           </section>
           <section class="dashboard-gallery" aria-label="Gallery preview">
             <div class="dashboard-gallery-heading"><span>GALLERY PREVIEW</span></div>
-            <div class="dashboard-gallery-frame"><iframe src="gallery.html?preview=1&amp;v=3" title="Live gallery playlist preview" loading="lazy"></iframe></div>
+            <div class="dashboard-gallery-frame"><iframe id="dashboardGalleryPreview" data-src="gallery.html?preview=1&amp;v=4" title="Live gallery playlist preview" loading="lazy"></iframe></div>
             <div class="dashboard-gallery-caption">Live playlist preview · Screen timing may differ</div>
           </section>
           </div>
@@ -11138,19 +11138,30 @@ function hideReportLoading() {
       }, { passive: true });
     });
 
+    function syncDashboardGalleryPreview() {
+      const frame = document.getElementById("dashboardGalleryPreview");
+      if (!frame) return;
+      const shouldRun = Boolean(adminToken) && !document.body.classList.contains("admin-locked") &&
+        !document.hidden && currentAdminView === "dashboard";
+      if (shouldRun && !frame.hasAttribute("src")) frame.src = frame.dataset.src;
+      if (!shouldRun && frame.hasAttribute("src")) frame.removeAttribute("src");
+    }
+
     document.addEventListener("visibilitychange", () => {
-      if (!adminToken) return;
       if (document.visibilityState === "hidden") {
+        syncDashboardGalleryPreview();
         if (inactivityTimer) {
           clearTimeout(inactivityTimer);
           inactivityTimer = null;
         }
         return;
       }
+      if (!adminToken) return;
       if (isAdminSessionExpired()) {
         showLock("Session expired. Enter the access code.");
         return;
       }
+      syncDashboardGalleryPreview();
       resetInactivityTimer();
     });
 
@@ -11173,6 +11184,7 @@ function hideReportLoading() {
       lockCard.classList.remove("success");
 
       document.body.classList.add("admin-locked");
+      syncDashboardGalleryPreview();
       document.body.style.overflow = "";
       closeMoreMenu();
       closeApprovedViewer();
@@ -11202,6 +11214,7 @@ function hideReportLoading() {
       accessError.textContent = "";
       document.body.classList.remove("admin-locked");
       lockScreen.style.display = "none";
+      syncDashboardGalleryPreview();
       resetInactivityTimer();
     }
 
@@ -13055,6 +13068,7 @@ function hideReportLoading() {
         viewName = "dashboard";
       }
       currentAdminView = viewName;
+      syncDashboardGalleryPreview();
 
       if (pageWrapper) {
         pageWrapper.classList.toggle("settings-preview-mode", viewName === "settings");

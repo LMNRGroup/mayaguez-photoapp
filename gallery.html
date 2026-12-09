@@ -232,10 +232,10 @@
 
       const versionValue =
         String(
-          approvedManifestVersion ||
-          photo.approvedTime ||
           photo.modifiedTime ||
+          photo.approvedTime ||
           photo.createdTime ||
+          approvedManifestVersion ||
           fileId
         ).trim();
 

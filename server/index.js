@@ -5114,7 +5114,9 @@ app.get('/gallery/photo/:fileId', async (req, res) => {
     );
 
     res.setHeader('Content-Type', 'image/jpeg');
-    res.setHeader('Cache-Control', 'private, max-age=300, stale-while-revalidate=600');
+    // A versioned URL changes when this photo changes. Keep it in the player's
+    // private browser cache across slideshow cycles, never the shared CDN cache.
+    res.setHeader('Cache-Control', req.query.v ? 'private, max-age=86400' : 'private, max-age=300');
 
     driveRes.data
       .on('error', (err) => {
