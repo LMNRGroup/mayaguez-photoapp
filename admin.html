@@ -6616,6 +6616,58 @@
   #viewTemplates .template-library-item-create { align-items: flex-start; gap: .6rem; border-style: dashed; }
   #viewTemplates .template-editor-main { border-radius: 1rem; }
   #viewTemplates .template-publish-status { font-size: .85rem; }
+  #viewTemplates .template-publish-status:empty { display: none; }
+  #viewTemplates .template-editor-toolbar,
+  #viewTemplates .template-editor-wrapper {
+    background: var(--card);
+    border-color: var(--border);
+    border-radius: var(--radius);
+  }
+  #viewTemplates .template-editor-toolbar { gap: 1rem; }
+  #viewTemplates .template-toolbar-meta { min-width: 0; }
+  #viewTemplates .template-editor-title { color: var(--foreground); letter-spacing: 0; }
+  #viewTemplates .template-editor-subtitle { line-height: 1.5; }
+  #viewTemplates .template-toolbar-actions { gap: .5rem; }
+  #viewTemplates .template-toolbar-btn,
+  #viewTemplates .template-primary-action,
+  #viewTemplates .template-entry-actions button {
+    min-height: 2.75rem;
+    padding: .65rem 1rem;
+    border-radius: var(--radius-md);
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .08em;
+    line-height: 1.2;
+  }
+  #viewTemplates .template-primary-action { min-width: 0; }
+  #viewTemplates .template-entry-overlay {
+    background: color-mix(in srgb, var(--background) 70%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+  #viewTemplates .template-entry-card {
+    width: min(26rem, 94%);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--foreground);
+    padding: clamp(1.25rem, 3vw, 1.75rem);
+    gap: .7rem;
+  }
+  #viewTemplates .template-entry-title { font-size: 1.05rem; letter-spacing: 0; }
+  #viewTemplates .template-entry-copy { color: var(--muted-foreground); line-height: 1.5; }
+  #viewTemplates .template-entry-actions { gap: .6rem; margin-top: .35rem; }
+  #viewTemplates .template-entry-actions button { flex: 1 1 9.5rem; }
+  .template-name-panel { background: var(--card); }
+  .template-name-title { letter-spacing: .12em; }
+  .template-name-actions { align-items: center; }
+  .template-name-actions button { min-height: 2.75rem; letter-spacing: .08em; }
+  .template-picker-content { min-width: 0; padding-right: .65rem; }
+  .template-picker-content > .btn-ghost,
+  .template-picker-content > .btn-primary { box-sizing: border-box; width: auto !important; flex-shrink: 0; }
+  .template-picker-content > .btn-ghost { min-height: 2.5rem; }
+  .template-picker-content .background-picker-choice { letter-spacing: .01em; }
+  .background-picker-content .btn-primary, .background-picker-cancel { letter-spacing: .08em; }
   @media (max-width: 768px) { #viewTemplates .template-library-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; } #viewTemplates .template-library-item { min-height: 7.2rem; padding: .85rem; } #viewTemplates .template-library-item-main { flex-wrap: wrap; } #viewTemplates .template-library-item-copy { flex-basis: 100%; order: 2; } #viewTemplates .template-library-item-rename { margin-left: auto; } #viewTemplates .template-library-item-create { display: none; } }
   @media (max-width: 340px) { #viewTemplates .template-library-list { grid-template-columns: minmax(0, 1fr); } }
   @media (prefers-reduced-motion: reduce) { #viewTemplates .template-library-item { transition: none; } }
@@ -7433,7 +7485,7 @@ Loading current event summary…
                     <div class="template-entry-copy">Load an existing template or create a new one.</div>
                     <div class="template-entry-actions">
                       <button id="templateEntryLoadBtn" class="template-toolbar-btn" type="button">Load Template</button>
-                      <button id="templateEntryCreateBtn" class="btn-primary" type="button">Create New +</button>
+                      <button id="templateEntryCreateBtn" class="btn-primary" type="button"><span class="btn-inline-content"><i data-lucide="plus"></i><span>Create New</span></span></button>
                     </div>
                   </div>
                 </div>
