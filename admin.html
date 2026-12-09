@@ -2013,8 +2013,8 @@
   .dashboard-review .photo-frame { flex: 1; aspect-ratio: auto; }
   .dashboard-review .buttons { margin-top: 0; }
   .dashboard-gallery-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; min-height: 1.1rem; font-size: .7rem; font-weight: 600; letter-spacing: .15em; color: var(--muted-foreground); }
-  .dashboard-gallery-frame { flex: 1; min-height: 0; overflow: hidden; background: var(--secondary); border: 1px solid var(--border); border-radius: var(--radius); }
-  .dashboard-gallery-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .dashboard-gallery-frame { flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; container-type: size; background: var(--secondary); border: 1px solid var(--border); border-radius: var(--radius); }
+  .dashboard-gallery-frame iframe { width: min(100%, 177.7778cqh); height: auto; aspect-ratio: 16 / 9; border: 0; display: block; }
   .dashboard-gallery-caption { font-size: .66rem; color: var(--muted-foreground); }
   #activityPanel:hover .event-log-hint, #activityPanel:focus-visible .event-log-hint { opacity: .8; max-height: 1.25rem; transform: translateY(0); }
   #activityPanel > * { pointer-events: none; }
@@ -6863,7 +6863,7 @@
           </section>
           <section class="dashboard-gallery" aria-label="Gallery preview">
             <div class="dashboard-gallery-heading"><span>GALLERY PREVIEW</span></div>
-            <div class="dashboard-gallery-frame"><iframe src="gallery.html?preview=1&amp;v=2" title="Live gallery playlist preview" loading="lazy"></iframe></div>
+            <div class="dashboard-gallery-frame"><iframe src="gallery.html?preview=1&amp;v=3" title="Live gallery playlist preview" loading="lazy"></iframe></div>
             <div class="dashboard-gallery-caption">Live playlist preview · Screen timing may differ</div>
           </section>
           </div>

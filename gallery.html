@@ -14,6 +14,10 @@
     html.admin-preview, html.admin-preview body, html.admin-preview .wall {
       background: transparent;
     }
+    /* Keep the embedded player inside its frame when the dashboard is resized. */
+    html.admin-preview, html.admin-preview body { width: 100%; height: 100%; min-height: 0; }
+    html.admin-preview .wall { width: 100%; height: 100%; }
+    html.admin-preview .stage { width: min(100%, 177.7778vh); flex-shrink: 0; }
     @font-face {
       font-family: "Luminar Futura";
       src: url("Assets/FuturaBT-Light.woff2") format("woff2");
