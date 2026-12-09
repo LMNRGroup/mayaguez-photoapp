@@ -6802,7 +6802,6 @@
             <button class="nav-item" id="navApproved"><span class="nav-item-label">APPROVED PHOTOS</span><span class="nav-item-icon"><i data-lucide="images"></i></span></button>
             <div class="templates-nav-group">
             <button class="nav-item" id="navTemplates"><span class="nav-item-label">MY TEMPLATES</span><span class="nav-item-icon"><i data-lucide="palette"></i></span></button>
-              <button class="asset-nav-item" id="navAssetLibrary" type="button"><i data-lucide="folder-open"></i><span>Asset Library</span></button>
             </div>
             <button class="nav-item" id="navMetrics"><span class="nav-item-label">METRICS &amp; DATA</span><span class="nav-item-icon"><i data-lucide="chart-column-big"></i></span></button>
             <button class="nav-item" id="navReports"><span class="nav-item-label">EVENT REPORTS</span><span class="nav-item-icon"><i data-lucide="file-text"></i></span></button>
@@ -7633,7 +7632,6 @@ Loading current event summary…
         <span>Templates</span>
       </button>
       <button id="mobileNavMetrics" class="mobile-nav-item" type="button" data-view="metrics" aria-label="Metrics &amp; Data"><i data-lucide="chart-column-big"></i><span>Metrics &amp; Data</span></button>
-      <button id="mobileNavAssets" class="mobile-nav-item" type="button"><i data-lucide="folder-open"></i><span>Asset Library</span></button>
       <button id="mobileNavReports" class="mobile-nav-item" type="button" data-view="reports" aria-label="Reports" title="Reports">
         <i data-lucide="file-text"></i>
         <span>Reports</span>
@@ -7799,6 +7797,8 @@ Loading current event summary…
     const INACTIVITY_MS = 30 * 60 * 1000;
     const ADMIN_METRICS_UI_ENABLED = true;
     const ADMIN_TEMPLATES_UI_ENABLED = true;
+    // Temporarily disable the library and its image requests while transfer usage is reviewed.
+    const ADMIN_ASSET_LIBRARY_ENABLED = false;
 
     const FRAME_IMAGE_URL = "Assets/Photo App Template Image.png";
     const DOWNLOAD_FALLBACK_TEMPLATE_URL = "Assets/NewLayout15_10.png";
@@ -12997,6 +12997,9 @@ function hideReportLoading() {
 
     // Switch to a specific view (global function for compatibility)
     window.switchView = function switchView(viewName) {
+      if (viewName === "assets" && !ADMIN_ASSET_LIBRARY_ENABLED) {
+        viewName = "templates";
+      }
       if (viewName === "metrics" && !ADMIN_METRICS_UI_ENABLED) {
         viewName = "dashboard";
       }
@@ -16153,15 +16156,13 @@ function hideReportLoading() {
 
     let currentAssetFolder = "background";
     const assetFolderNames = { background: "Backgrounds", logo: "Logos", qr: "QR Codes" };
-    function openAssetLibrary() { setActiveNav(navTemplates); switchView("assets"); }
-    document.getElementById("navAssetLibrary")?.addEventListener("click", openAssetLibrary);
-    document.getElementById("mobileNavAssets")?.addEventListener("click", () => { document.getElementById("mobileMenuDialog").close(); openAssetLibrary(); });
     document.querySelectorAll(".asset-folder").forEach(button => button.addEventListener("click", () => {
       currentAssetFolder = button.dataset.assetType;
       document.querySelectorAll(".asset-folder").forEach(folder => folder.classList.toggle("active", folder === button));
       loadAssetLibrary();
     }));
     async function loadAssetLibrary() {
+      if (!ADMIN_ASSET_LIBRARY_ENABLED) return;
       const type = currentAssetFolder, grid = document.getElementById("assetLibraryGrid"), status = document.getElementById("assetLibraryStatus");
       if (!grid || !adminToken) return;
       document.getElementById("assetLibraryHeading").textContent = assetFolderNames[type];
