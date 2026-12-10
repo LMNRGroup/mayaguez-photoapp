@@ -2941,6 +2941,30 @@ function ensureAdminAuth(req, res, next) {
   next();
 }
 
+// Forward Trivia controls server-to-server; the shared key stays off browsers.
+app.all('/admin/trivia/question-banks', ensureAdminAuth, async (req, res) => {
+  if (!['GET', 'POST'].includes(req.method)) return res.status(405).json({ error: 'method_not_allowed' });
+  const base = process.env.TRIVIA_APP_URL;
+  const key = process.env.TRIVIA_ADMIN_API_KEY;
+  if (!base || !key) return res.status(503).json({ error: 'trivia_not_configured' });
+  const payload = { ...(req.body || {}) };
+  if (payload.action === 'delete') {
+    if (!ADMIN_ACCESS_CODE || typeof payload.password !== 'string' || payload.password !== ADMIN_ACCESS_CODE) {
+      return res.status(403).json({ error: 'incorrect_password' });
+    }
+    delete payload.password;
+  }
+  try {
+    const target = new URL('/api/admin/question-banks', base);
+    if (req.method === 'GET' && typeof req.query.bankId === 'string') target.searchParams.set('bankId', req.query.bankId);
+    const response = await fetch(target, { method: req.method, headers: { 'x-trivia-admin-key': key, ...(req.method === 'POST' ? { 'Content-Type': 'application/json' } : {}) }, ...(req.method === 'POST' ? { body: JSON.stringify(payload) } : {}) });
+    return res.status(response.status).json(await response.json());
+  } catch (error) {
+    console.error('Trivia bank request failed:', error.message);
+    return res.status(502).json({ error: 'trivia_unavailable' });
+  }
+});
+
 // ---------- DRIVE HELPERS (PHOTOS) ----------
 
 // Ticket label: T001, T002, ...
