@@ -2942,7 +2942,7 @@ function ensureAdminAuth(req, res, next) {
 }
 
 // Forward Trivia controls server-to-server; the shared key stays off browsers.
-app.all(['/admin/trivia/question-banks', '/admin/trivia/appearance'], ensureAdminAuth, async (req, res) => {
+app.all(['/admin/trivia/question-banks', '/admin/trivia/appearance', '/admin/trivia/report'], ensureAdminAuth, async (req, res) => {
   if (!['GET', 'POST'].includes(req.method)) return res.status(405).json({ error: 'method_not_allowed' });
   const base = process.env.TRIVIA_APP_URL;
   const key = process.env.TRIVIA_ADMIN_API_KEY;
@@ -2955,10 +2955,20 @@ app.all(['/admin/trivia/question-banks', '/admin/trivia/appearance'], ensureAdmi
     delete payload.password;
   }
   try {
-    const target = new URL(req.path.endsWith('/appearance') ? '/api/appearance' : '/api/admin/question-banks', base);
+    const isReport = req.path.endsWith('/report');
+    const target = new URL(isReport ? '/api/admin/report' : req.path.endsWith('/appearance') ? '/api/appearance' : '/api/admin/question-banks', base);
     if (req.method === 'GET' && typeof req.query.bankId === 'string') target.searchParams.set('bankId', req.query.bankId);
-    const response = await fetch(target, { method: req.method, headers: { 'x-trivia-admin-key': key, ...(req.method === 'POST' ? { 'Content-Type': 'application/json' } : {}) }, ...(req.method === 'POST' ? { body: JSON.stringify(payload) } : {}) });
-    return res.status(response.status).json(await response.json());
+    const response = await fetch(target, { method: isReport ? 'GET' : req.method, headers: { 'x-trivia-admin-key': key, ...(req.method === 'POST' && !isReport ? { 'Content-Type': 'application/json' } : {}) }, ...(req.method === 'POST' && !isReport ? { body: JSON.stringify(payload) } : {}) });
+    const result = await response.json();
+    if (isReport && req.method === 'POST' && response.ok) {
+      if (!mailTransporter) return res.status(503).json({error:'mail_not_configured'});
+      const reportText = result.data?.reportText;
+      if (!reportText) return res.status(502).json({error:'report_unavailable'});
+      const delivery = await mailTransporter.sendMail({from: `\"Luminar Apps\" <${process.env.MAIL_FROM || process.env.MAIL_USER}>`, to: process.env.MAIL_TO || process.env.MAIL_USER, subject:'Trivia App daily report', text:reportText, attachments:[{filename:'trivia_app_report.txt',content:reportText}]});
+      if (!delivery.accepted?.length) throw new Error('report_recipient_not_accepted');
+      return res.json({ok:true});
+    }
+    return res.status(response.status).json(result);
   } catch (error) {
     console.error('Trivia bank request failed:', error.message);
     return res.status(502).json({ error: 'trivia_unavailable' });
