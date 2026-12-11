@@ -6823,6 +6823,41 @@ body.trivia-mode .card-main> :not(.trivia-preview-shell){display:none!important}
 @media(max-width:768px){.trivia-side{flex-direction:row}#triviaLockBtn{display:none}}
 </style><style>
 .questions-card .trivia-list-note{margin:.5rem 0 1rem}.question-bank-list{display:flex;flex-direction:column;gap:.55rem}.question-item{border:1px solid var(--border);border-radius:.7rem;background:var(--card);overflow:hidden}.question-item[open]{border-color:color-mix(in srgb,var(--primary) 55%,var(--border))}.question-item summary{display:flex;align-items:center;gap:.75rem;padding:.85rem 1rem;cursor:pointer;list-style:none}.question-item summary::-webkit-details-marker{display:none}.question-number{font-size:.7rem;font-weight:700;color:var(--primary);min-width:1.8rem}.question-summary{font-size:.82rem;line-height:1.4;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.question-chevron{color:var(--muted-foreground);transition:transform .2s}.question-item[open] .question-chevron{transform:rotate(180deg)}.question-editor{border-top:1px solid var(--border);padding:1rem;display:grid;gap:.75rem}.question-editor label.field-label{display:grid;gap:.4rem;font-size:.7rem;letter-spacing:.06em;font-weight:600;color:var(--muted-foreground)}.question-editor textarea,.question-editor input[type=text]{width:100%;min-width:0;border:1px solid var(--border);border-radius:.55rem;background:var(--background);color:var(--foreground);padding:.65rem .75rem;font:400 .85rem/1.4 Gotham,Arial,sans-serif}.question-editor textarea{resize:vertical;min-height:5rem}.question-answer{display:flex;align-items:center;gap:.6rem}.question-answer input[type=radio],.question-answer input[type=checkbox]{accent-color:var(--primary);width:1.1rem;height:1.1rem;flex:none}.question-answer span{color:var(--primary);font-size:.75rem;font-weight:700}.question-editor-note,.question-message{font-size:.7rem;line-height:1.45;color:var(--muted-foreground)}.question-editor-actions{display:flex;justify-content:space-between;align-items:center;gap:.7rem}.question-save{font-size:.7rem!important;letter-spacing:.05em!important;min-height:2.5rem!important;padding:.55rem .85rem!important}.question-bank-pagination{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:1rem;color:var(--muted-foreground);font-size:.7rem}.question-bank-pagination button:disabled{opacity:.4;cursor:not-allowed}
+
+/* Keep the live previews and editing controls together on desktop. */
+.appearance-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,370px);gap:1rem;align-items:start}
+.appearance-previews,.appearance-settings,.appearance-preview-item{min-width:0}
+.appearance-card .appearance-preview-head{margin:.1rem 0 .55rem;padding:0}
+.appearance-preview-grid{display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,1.9fr);gap:.7rem}
+.appearance-preview-item>span{display:block;margin:0 0 .45rem;color:var(--muted-foreground);font-size:.62rem;font-weight:600;letter-spacing:.1em}
+.appearance-preview-item .appearance-frame{position:relative;width:100%;height:clamp(290px,45vh,480px);min-height:0;aspect-ratio:auto;overflow:hidden;background:var(--secondary)}
+.appearance-preview-item iframe{position:absolute;left:50%;top:50%;max-width:none;transform-origin:center center;border:0}
+.appearance-settings .appearance-title-editor,.appearance-settings .appearance-palette{margin-top:0;padding:.85rem}
+.appearance-settings .appearance-palette{margin-top:.7rem}
+.appearance-settings .appearance-options{grid-template-columns:1fr;gap:.4rem;margin-top:.65rem}
+.appearance-settings .appearance-options label.color-choice{padding:.45rem .6rem}
+.appearance-settings .color-well{width:1.7rem;height:1.7rem}
+.appearance-settings .appearance-auto{margin-top:.35rem;padding-top:.4rem}
+.appearance-settings .appearance-footer{margin-top:.75rem;flex-wrap:wrap}
+@media(min-width:1051px){
+  .appearance-card{margin-top:.7rem;padding:.85rem}
+  .appearance-card .trivia-section-head{margin-bottom:.55rem}
+  .appearance-card .trivia-section-head .trivia-list-note{margin:.3rem 0 0}
+  .appearance-preview-item .appearance-frame{height:clamp(220px,41vh,440px)}
+  .appearance-settings .appearance-title-editor p{margin:.2rem 0 .45rem}
+  .appearance-settings .appearance-title-fields label{gap:.25rem}
+  .appearance-settings .appearance-title-fields input{min-height:2.25rem;padding:.45rem .6rem}
+  .appearance-settings .appearance-title-fields small{display:none}
+  .appearance-settings .appearance-palette-heading p{display:none}
+  .appearance-settings .appearance-options{grid-template-columns:repeat(3,minmax(0,1fr));gap:.3rem}
+  .appearance-settings .appearance-options label.color-choice{flex-direction:column;align-items:center;gap:.25rem;padding:.4rem .15rem}
+  .appearance-settings .color-copy{align-items:center;text-align:center}
+  .appearance-settings .color-copy small,.appearance-settings .color-edit{display:none}
+  .appearance-settings .appearance-auto small{display:none}
+  .appearance-settings .appearance-footer{margin-top:.5rem}
+}
+@media(max-width:1050px){.appearance-workspace{grid-template-columns:1fr}.appearance-settings{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}.appearance-settings .appearance-palette{margin-top:0}.appearance-settings .appearance-footer{grid-column:1/-1}}
+@media(max-width:650px){.appearance-preview-grid{grid-template-columns:1fr}.appearance-preview-item .appearance-frame{height:300px}.appearance-settings{grid-template-columns:1fr}.appearance-settings .appearance-footer{grid-column:auto}}
 </style></head>
 <body>
   <!-- LOCK OVERLAY -->
@@ -6922,15 +6957,14 @@ body.trivia-mode .card-main> :not(.trivia-preview-shell){display:none!important}
 <section class="trivia-screen" data-screen="questions"><div class="trivia-section trivia-card questions-card"><div class="trivia-section-head"><div><h3>Question bank</h3><p class="trivia-list-note">Manage question banks and edit questions for future games.</p></div></div><div id="questionBankStatus" class="trivia-list-note" role="status">Loading questions…</div><div id="questionBankList" class="question-bank-list"></div><div class="question-bank-pagination"><button type="button" id="questionPrev" class="trivia-demo-btn">← PREVIOUS</button><span id="questionPage"></span><button type="button" id="questionNext" class="trivia-demo-btn">NEXT →</button></div></div></section>
 <section class="trivia-screen" data-screen="appearance">
 <div class="trivia-card appearance-card"><div class="trivia-section-head"><div><h3>Live appearance</h3><p class="trivia-list-note">Adjust the colors and preview your Trivia experience.</p></div></div>
-<div class="appearance-preview-head"><span>GAME PREVIEW</span><div class="appearance-view-tabs"><button type="button" class="appearance-view active" data-appearance-view="player">PLAYER</button><button type="button" class="appearance-view" data-appearance-view="screen">DISPLAY</button></div></div>
-<div class="appearance-frame"><iframe id="appearanceFrame" title="Live Trivia appearance preview" data-src="https://triviamm.luminarapps.com/play"></iframe></div>
+<div class="appearance-workspace"><div class="appearance-previews"><div class="appearance-preview-head"><span>LIVE PREVIEW</span></div><div class="appearance-preview-grid"><div class="appearance-preview-item"><span>PLAYER</span><div class="appearance-frame" data-preview-width="600" data-preview-height="900"><iframe id="appearanceFrame" title="Live Trivia player preview" data-src="https://triviamm.luminarapps.com/play"></iframe></div></div><div class="appearance-preview-item"><span>DISPLAY</span><div class="appearance-frame" data-preview-width="1280" data-preview-height="720"><iframe id="appearanceDisplayFrame" title="Live Trivia display preview" data-src="https://triviamm.luminarapps.com/"></iframe></div></div></div></div><div class="appearance-settings">
 <div class="appearance-title-editor"><div><h4>Trivia title</h4><p>Customize both lines of the display title.</p></div><div class="appearance-title-fields"><label>FIRST LINE <input id="titleTop" type="text" maxlength="24" autocomplete="off" placeholder="MAYAGUEZ"><small>Up to 24 characters</small></label><label>SECOND LINE <input id="titleBottom" type="text" maxlength="24" autocomplete="off" placeholder="TRIVIA"><small>Up to 24 characters</small></label></div></div><div class="appearance-palette"><div class="appearance-palette-heading"><div><h4>Color palette</h4><p>Choose your colors. Text adjusts automatically for readability.</p></div><div class="appearance-gradient-swatch" id="gradientSwatch" aria-hidden="true"></div></div><div class="appearance-options">
 <label class="color-choice"><span class="color-well"><input type="color" id="themeStart" value="#214c24" aria-label="Gradient start"></span><span class="color-copy"><strong>Background</strong><small id="themeStartValue">#214C24</small></span><span class="color-edit">Edit</span></label>
 <label class="color-choice"><span class="color-well"><input type="color" id="themeEnd" value="#132d16" aria-label="Gradient end"></span><span class="color-copy"><strong>Gradient</strong><small id="themeEndValue">#132D16</small></span><span class="color-edit">Edit</span></label>
 <label class="color-choice"><span class="color-well"><input type="color" id="themeAccent" value="#f8c14e" aria-label="Accent color"></span><span class="color-copy"><strong>Accent</strong><small id="themeAccentValue">#F8C14E</small></span><span class="color-edit">Edit</span></label>
 </div><div class="appearance-auto"><span class="appearance-auto-icon">✦</span><div><strong>Smart text color</strong><small>Automatically chosen for contrast. Original game fonts are preserved.</small></div><span class="appearance-auto-badge">ON</span></div></div>
 <div class="appearance-footer"><span class="trivia-list-note" id="appearanceStatus" aria-live="polite">Loading…</span><div class="appearance-actions"><button class="btn-ghost" id="resetAppearance" type="button">RESET</button><button class="btn-primary" id="saveAppearance" type="button" disabled>SAVE APPEARANCE</button></div></div>
-</div></section>
+</div></div></div></section>
 <section class="trivia-screen" data-screen="game"><div class="trivia-section trivia-card"><div class="trivia-section-head"><h3>Game settings</h3></div><p class="trivia-sub">Game timing, answer options, and leaderboard visibility will be managed here.</p><p class="trivia-list-note">Game settings are not connected yet.</p></div></section>
 <section class="trivia-screen" data-screen="leaderboard"><div class="trivia-section trivia-card"><div class="trivia-section-head"><h3>Leaderboard</h3></div><p class="trivia-sub">Player rankings and points will appear when Trivia is connected.</p></div></section>
 <section class="trivia-screen" data-screen="reports"><div class="trivia-card trivia-section"><div class="trivia-section-head"><div><h3>Event Reports</h3><p class="trivia-list-note">Review today's Trivia summary, email it, or download it directly.</p></div></div><pre id="triviaReportPreview" class="report-preview">Loading current report…</pre><div class="view-actions"><button id="triviaReportRetry" class="btn-ghost" type="button">REFRESH REPORT</button><button id="triviaReportDownload" class="btn-ghost" type="button" disabled>DOWNLOAD REPORT</button><button id="triviaReportEmail" class="btn-primary" type="button" disabled>GENERATE &amp; EMAIL</button></div><p id="triviaReportStatus" class="trivia-list-note" role="status"></p></div></section>
