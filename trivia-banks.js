@@ -7,6 +7,8 @@
   const next = document.getElementById('questionNext');
   const pagination = pageLabel.parentElement;
   let state = null, selected = null, page = 0, slots = 10;
+  const drafts = new Map();
+  const draftKey = (bankId,index) => `${bankId}:${index}`;
   const el = (tag, cls, value) => { const e = document.createElement(tag); if (cls) e.className = cls; if (value !== undefined) e.textContent = value; return e; };
   const button = (text, action, cls = 'trivia-demo-btn') => { const b = el('button',cls,text); b.type = 'button'; b.addEventListener('click',action); return b; };
   async function request(query = '', data) {
@@ -41,22 +43,37 @@
     const bank=state.banks.find(item=>item.id===selected);if(!bank){selected=null;render();return;}
     status.textContent=`${bank.name} · ${bank.questions.length} saved questions${state.activeId===bank.id?' · IN USE':''}`;
     list.append(button('← ALL QUESTION BANKS',()=>{selected=null;render();}));
+    const saveBank=button('SAVE QUESTION BANK',async()=>{
+      const pending=[...drafts.entries()].filter(([key])=>key.startsWith(`${bank.id}:`));
+      if(!pending.length){await window.triviaDialogs.alert('There are no unsaved changes.',{title:'Question Bank'});return;}
+      const incomplete=pending.find(([,q])=>!q.prompt.trim() || ['A','B','C','D'].some(letter=>!q.choices[letter].trim()) || !/^[ABCD]$/.test(q.correctChoice));
+      if(incomplete){await window.triviaDialogs.alert(`Complete question ${Number(incomplete[0].slice(bank.id.length+1))+1}, all four answers, and select one correct answer. Your drafts are still here.`,{title:'Complete Question'});return;}
+      saveBank.disabled=true;
+      try{for(const [key,q] of pending){await saveDraft(bank,Number(key.slice(bank.id.length+1)),q);drafts.delete(key);}render();await window.triviaDialogs.alert('Your questions have been saved.',{title:'Question Bank',tone:'success'});}
+      catch(e){await window.triviaDialogs.alert(e.message || 'Could not save the question bank. Unsaved questions remain available.',{title:'Question Bank',tone:'error'});}
+      finally{saveBank.disabled=false;}
+    },'btn-primary question-save');
+    list.append(saveBank);
     const count=Math.min(100,Math.max(slots,bank.questions.length));
     pageLabel.textContent=`Page ${page+1} of ${Math.max(1,Math.ceil(count/10))}`;
     prev.disabled=page===0;next.disabled=(page+1)*10>=count;
     for(let index=page*10;index<Math.min((page+1)*10,count);index++){
-      const q=bank.questions[index] || {questionId:crypto.randomUUID(),prompt:'',choices:{A:'',B:'',C:'',D:''},correctChoice:'A'};
+      const key=draftKey(bank.id,index);
+      const q=drafts.get(key) || bank.questions[index] || {questionId:crypto.randomUUID(),prompt:'',choices:{A:'',B:'',C:'',D:''},correctChoice:''};
       const details=el('details','question-item'), summary=el('summary');
       const title=el('span','question-summary',q.prompt || 'New question');summary.append(el('span','question-number',String(index+1).padStart(2,'0')),title,el('span','question-chevron','⌄'));details.append(summary);
-      const form=el('form','question-editor'), label=el('label','field-label','QUESTION'), promptInput=el('textarea');promptInput.required=true;promptInput.maxLength=1000;promptInput.value=q.prompt;label.append(promptInput);form.append(label,el('div','question-editor-note','Select one or more correct answers.'));
-      const fields={},correct=new Set(String(q.correctChoice || '').split(',').map(x=>x.trim()).filter(Boolean));
-      for(const letter of ['A','B','C','D']){const row=el('label','question-answer'),radio=document.createElement('input'),input=document.createElement('input');radio.type='checkbox';radio.name=`answer-${index}-${letter}`;radio.checked=correct.has(letter);radio.setAttribute('aria-label',`Mark answer ${letter} correct`);radio.addEventListener('change',()=>radio.checked?correct.add(letter):correct.delete(letter));input.type='text';input.required=true;input.maxLength=500;input.value=q.choices[letter];fields[letter]=input;row.append(radio,el('span','',letter),input);form.append(row);}
+      const form=el('form','question-editor'), label=el('label','field-label','QUESTION'), promptInput=el('textarea');promptInput.required=true;promptInput.maxLength=1000;promptInput.value=q.prompt;label.append(promptInput);form.append(label,el('div','question-editor-note',/^[ABCD]$/.test(q.correctChoice) || !q.correctChoice ? 'Select one correct answer.' : 'This question previously had multiple correct answers. Select one before saving.'));
+      const fields={};
+      const remember=()=>{q.prompt=promptInput.value;q.choices=Object.fromEntries(['A','B','C','D'].map(letter=>[letter,fields[letter].value]));q.correctChoice=form.querySelector('input[type=radio]:checked')?.value || '';drafts.set(key,q);title.textContent=q.prompt || 'New question';};
+      promptInput.addEventListener('input',remember);
+      for(const letter of ['A','B','C','D']){const row=el('label','question-answer'),radio=document.createElement('input'),input=document.createElement('input');radio.type='radio';radio.name=`answer-${index}`;radio.value=letter;radio.checked=q.correctChoice===letter;radio.setAttribute('aria-label',`Mark answer ${letter} correct`);radio.addEventListener('change',remember);input.type='text';input.required=true;input.maxLength=500;input.value=q.choices[letter];input.addEventListener('input',remember);fields[letter]=input;row.append(radio,el('span','',letter),input);form.append(row);}
       const footer=el('div','question-editor-actions'),message=el('span','question-message'),save=el('button','btn-primary question-save','SAVE QUESTION');save.type='submit';footer.append(message,save);form.append(footer);
-      form.addEventListener('submit',async event=>{event.preventDefault();if(!correct.size){message.textContent='Select at least one correct answer.';return;}save.disabled=true;message.textContent='Saving…';try{const row=Array.from({length:14},(_,i)=>String(q.row?.[i] ?? ''));row[0]=q.questionId;row[1]=row[1] || q.questionId;row[2]=promptInput.value.trim();['A','B','C','D'].forEach((letter,i)=>row[3+i]=fields[letter].value.trim());row[7]=['A','B','C','D'].filter(letter=>correct.has(letter)).join(',');row[11]=row[11] || 'TRUE';await post({action:'save',bankId:bank.id,row});message.textContent='Saved';title.textContent=promptInput.value;await load();}catch(e){message.textContent=e.message;}finally{save.disabled=false;}});
+      form.addEventListener('submit',async event=>{event.preventDefault();remember();if(!/^[ABCD]$/.test(q.correctChoice)){message.textContent='Select one correct answer.';return;}save.disabled=true;message.textContent='Saving…';try{await saveDraft(bank,index,q);drafts.delete(key);status.textContent=`${bank.name} · ${bank.questions.filter(Boolean).length} saved questions${state.activeId===bank.id?' · IN USE':''}`;message.textContent='Saved';}catch(e){message.textContent=e.message;}finally{save.disabled=false;}});
       details.append(form);list.append(details);
     }
     if(count<100)list.append(button('ADD MORE QUESTIONS',()=>{slots=Math.min(100,count+10);page=Math.floor(count/10);render();}));
   }
+  async function saveDraft(bank,index,q){const row=Array.from({length:14},(_,i)=>String(q.row?.[i] ?? ''));row[0]=q.questionId;row[1]=row[1] || q.questionId;row[2]=q.prompt.trim();['A','B','C','D'].forEach((letter,i)=>row[3+i]=q.choices[letter].trim());row[7]=q.correctChoice;row[11]=row[11] || 'TRUE';await post({action:'save',bankId:bank.id,row});q.row=row;bank.questions[index]=q;}
   prev.addEventListener('click',()=>{if(page>0){page--;render();}});next.addEventListener('click',()=>{page++;render();});
   document.querySelector('[data-trivia-screen="questions"]').addEventListener('click',load);
 })();
