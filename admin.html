@@ -7064,6 +7064,7 @@ body.trivia-mode .app-dialog-input:focus{border-color:#e8b957;box-shadow:0 0 0 3
             <div id="photoLabel" class="photo-label">PHOTO</div>
             <div id="pendingCount" class="pending-count">AWAITING APPROVAL: 0</div>
           </div>
+          <div id="pendingPhotoAge" class="trivia-list-note" hidden></div>
 
           <div id="photoFrame" class="photo-frame empty">
             <div id="emptyText" class="empty-text">
@@ -8255,6 +8256,18 @@ function hideGlobalLoader() {
 
     // Admin UI elements
     const photoFrame = document.getElementById("photoFrame");
+    const pendingPhotoAge = document.getElementById("pendingPhotoAge");
+    let pendingPhotoCreatedAt = null;
+    function renderPendingPhotoAge() {
+      if (!pendingPhotoAge) return;
+      const timestamp = Date.parse(pendingPhotoCreatedAt || "");
+      if (!currentFileId || !Number.isFinite(timestamp)) { pendingPhotoAge.hidden = true; return; }
+      const minutes = Math.floor(Math.max(0, Date.now() - timestamp) / 60000);
+      const text = minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : minutes < 1440 ? `${Math.floor(minutes / 60)} hr ago` : `${Math.floor(minutes / 1440)} days ago`;
+      pendingPhotoAge.textContent = `Uploaded ${text}`;
+      pendingPhotoAge.hidden = false;
+    }
+    setInterval(renderPendingPhotoAge, 60000);
     const photoImg = document.getElementById("photoImg");
     const emptyText = document.getElementById("emptyText");
     const statusPill = document.getElementById("statusPill");
@@ -8663,7 +8676,7 @@ function hideGlobalLoader() {
           : "");
       const browserHeartbeatOffline = typeof rawAnalysis.browserHeartbeatOffline === "boolean"
         ? rawAnalysis.browserHeartbeatOffline
-        : Number.isFinite(lastSeenAgoMs) && lastSeenAgoMs > 30000;
+        : Number.isFinite(lastSeenAgoMs) && lastSeenAgoMs > 120000;
       const fetchFailuresDetected = typeof rawAnalysis.fetchFailuresDetected === "boolean"
         ? rawAnalysis.fetchFailuresDetected
         : fallbackFetchFailuresDetected;
@@ -9279,7 +9292,7 @@ function hideGlobalLoader() {
 
       return {
         tone: "device-status-ok",
-        label: "Healthy",
+        label: status.telemetryMode === "presence" ? "Online · presence only" : "Healthy",
       };
     }
 
@@ -9349,8 +9362,8 @@ function hideGlobalLoader() {
 
       if (!liveGalleryDevicesSummary) return;
 
-      const onlineCount = latestLiveGalleryDevices.filter((device) => (Number(device.lastSeenAgoMs) || 0) <= 30000).length;
-      const offlineCount = latestLiveGalleryDevices.filter((device) => (Number(device.lastSeenAgoMs) || 0) > 30000).length;
+      const onlineCount = latestLiveGalleryDevices.filter((device) => device.online === true && !device.retainedOffline).length;
+      const offlineCount = latestLiveGalleryDevices.length - onlineCount;
       const worstTone = latestLiveGalleryDevices.some((device) => getLiveGalleryDeviceHealth(device).tone === "device-status-error")
         ? "device-status-error"
         : latestLiveGalleryDevices.some((device) => getLiveGalleryDeviceHealth(device).tone === "device-status-warn")
@@ -9358,7 +9371,7 @@ function hideGlobalLoader() {
           : "device-status-ok";
 
       if (liveGalleryDevicesTitle) {
-        liveGalleryDevicesTitle.textContent = `Live Gallery Devices (${latestLiveGalleryDevices.length})`;
+        liveGalleryDevicesTitle.textContent = `Live Gallery Devices (${onlineCount})`;
       }
 
       const retainedCount = latestLiveGalleryDevices.filter((device) => device.retainedOffline).length;
@@ -9732,9 +9745,14 @@ function hideGlobalLoader() {
         const data = await res.json();
         if (data && data.ok) {
           renderLiveGalleryDevices(Array.isArray(data.devices) ? data.devices : [], data.meta || {});
+        } else {
+          throw new Error("Gallery device status is unavailable.");
         }
       } catch (err) {
         console.error("Error fetching live gallery devices", err);
+        if (liveGalleryDevicesTitle && !latestLiveGalleryDevices.length) {
+          liveGalleryDevicesTitle.textContent = "Live Gallery Devices (unavailable)";
+        }
         if (liveGalleryDevicesSummary) {
           liveGalleryDevicesSummary.textContent = latestLiveGalleryDevices.length
             ? `${latestLiveGalleryDevices.length} cached device(s) shown · refresh failed`
@@ -11313,6 +11331,8 @@ function hideReportLoading() {
       lockScreen.style.display = "flex";
       stopAutoRefresh();
       currentFileId = null;
+      pendingPhotoCreatedAt = null;
+      if (pendingPhotoAge) pendingPhotoAge.hidden = true;
       clearAdminToken();
       approveBtn.disabled = true;
       rejectBtn.disabled = true;
@@ -11480,6 +11500,8 @@ function hideReportLoading() {
     }
 
     async function loadNextPhoto() {
+        pendingPhotoCreatedAt = null;
+        if (pendingPhotoAge) pendingPhotoAge.hidden = true;
         if (!appServerEnabled) {
         disableAdminControlsForOffline();
         photoImg.style.display = "none";
@@ -11538,6 +11560,8 @@ function hideReportLoading() {
         }
 
         currentFileId = data.fileId;
+        pendingPhotoCreatedAt = data.createdTime || null;
+        renderPendingPhotoAge();
 
         const imgUrl = `${BASE_URL}/admin/photo/${encodeURIComponent(
           currentFileId

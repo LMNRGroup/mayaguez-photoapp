@@ -758,5 +758,32 @@
     applyOverlayVersion("");
     fetchApproved().finally(startRefreshLoop);
   </script>
+  <script>
+    // Presence is independent of playback; the embedded admin preview is not a device.
+    (function startGalleryPresence() {
+      try {
+        if (new URLSearchParams(location.search).get('preview') === '1') return;
+        var key = 'luminarGalleryDeviceId';
+        var id = '';
+        try {
+          id = localStorage.getItem(key) || '';
+          if (!id) {
+            id = 'gallery-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+            localStorage.setItem(key, id);
+          }
+        } catch (_) { id = 'gallery-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); }
+        function heartbeat() {
+          try {
+            fetch('https://mayaguez-photoapp.vercel.app/api/device-heartbeat', {
+              method: 'POST', headers: { 'Content-Type': 'text/plain' },
+              body: JSON.stringify({ deviceId: id, status: { deviceName: 'Gallery screen', telemetryMode: 'presence', userAgent: navigator.userAgent, screenWidth: screen.width, screenHeight: screen.height } }),
+            }).catch(function () {});
+          } catch (_) {}
+        }
+        heartbeat();
+        setInterval(heartbeat, 60000);
+      } catch (_) {}
+    })();
+  </script>
 </body>
 </html>

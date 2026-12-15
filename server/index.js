@@ -1,6 +1,7 @@
 const express = require('express');
 const metricsReport = require('./metrics');
 const { reserveTicket } = require('./ticket-counter');
+const { createLiveDeviceStore } = require('./live-device-store');
 const { google } = require('googleapis');
 const cors = require('cors');
 const dotenv = require('dotenv');
@@ -13,6 +14,7 @@ const multer = require('multer');
 // sharp REMOVED from usage – we leave the import out so nothing touches the image
 
 dotenv.config();
+const liveDeviceStore = createLiveDeviceStore();
 
 // ---------- CONSTANTS ----------
 const LUMI_LOGO_URL =
@@ -316,8 +318,8 @@ const SETTINGS_REFRESH_TTL_MS = 2000;
 let metricsSheetsReady = false;
 let metricsSheetHeadersReady = false;
 const DEVICE_ONLINE_WINDOW_MS = 2 * 60 * 1000;
-const DEVICE_WARNING_WINDOW_MS = 15 * 1000;
-const DEVICE_OFFLINE_WINDOW_MS = 30 * 1000;
+const DEVICE_WARNING_WINDOW_MS = 90 * 1000;
+const DEVICE_OFFLINE_WINDOW_MS = 2 * 60 * 1000;
 const DEVICE_HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000;
 const NON_FAILURE_DEVICE_ERROR_CATEGORIES = new Set(['lifecycle', 'watchdog']);
 const DEVICE_FETCH_FAILURE_BURST_THRESHOLD = 5;
@@ -493,6 +495,7 @@ function sanitizeDeviceStatus(rawStatus) {
 
   return {
     deviceName: clampString(status.deviceName || '', 120),
+    telemetryMode: clampString(status.telemetryMode || '', 30),
     pageUptimeSec: clampNumber(status.pageUptimeSec),
     currentPhotoId: clampString(status.currentPhotoId || '', 120),
     currentPhotoName: clampString(status.currentPhotoName || '', 200),
@@ -771,7 +774,7 @@ function buildLiveGalleryDeviceAnalysis(device, context = {}) {
     && recentPlaybackNearLastSeen;
   const chromiumOrTelemetryStopped = browserHeartbeatOffline && !currentFetchFailuresDetected && recentPlaybackNearLastSeen;
 
-  let lastKnownState = fetchFailuresDetected ? 'Fetch failures detected' : 'No recent fetch failures detected';
+  let lastKnownState = status.telemetryMode === 'presence' ? 'Presence reported; playback details unavailable' : fetchFailuresDetected ? 'Fetch failures detected' : 'No recent fetch failures detected';
   if (fetchFailureBurst.detected) {
     lastKnownState = 'Fetch failure burst detected';
   } else if (chromiumOrTelemetryStopped) {
@@ -837,7 +840,7 @@ function buildLiveGalleryDeviceAnalysis(device, context = {}) {
     yodeckFreezeRecommendedAction: yodeckChromiumFreezeLikely
       ? 'Update/reflash Yodeck player browser or add Pi-level watchdog.'
       : '',
-    playbackHealth: status.slideshowStalled
+    playbackHealth: status.telemetryMode === 'presence' ? 'unknown' : status.slideshowStalled
       ? 'degraded'
       : fetchFailuresDetected
         ? 'warning'
@@ -2142,7 +2145,8 @@ app.use((req, res, next) => {
   const isImage = /^\/admin\/photo\/[^/]+(?:\/thumbnail)?\/?$/.test(req.path) ||
     /^\/gallery\/photo\/[^/]+\/?$/.test(req.path) ||
     /^\/admin\/templates\/asset\/[^/]+\/?$/.test(req.path);
-  if (isImage || settingsLoadedFromSheet) return next();
+  const isDeviceTelemetry = ['/api/device-heartbeat', '/api/device-log', '/api/devices/live'].includes(req.path);
+  if (isImage || isDeviceTelemetry || settingsLoadedFromSheet) return next();
   hydrateSettingsFromSheet().then(() => next()).catch(next);
 });
 
@@ -3107,7 +3111,7 @@ async function getNextPendingPhoto() {
     q: `'${PENDING_FOLDER_ID}' in parents and trashed = false`,
     orderBy: 'createdTime asc',
     pageSize: 1,
-    fields: 'files(id, name)',
+    fields: 'files(id, name, createdTime)',
     supportsAllDrives: true,
     includeItemsFromAllDrives: true,
   });
@@ -3744,12 +3748,13 @@ app.post('/ping', async (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/device-heartbeat', (req, res) => {
+app.post('/api/device-heartbeat', express.text({ type: 'text/plain', limit: '4kb' }), async (req, res) => {
   const startedAtMs = Date.now();
   try {
     pruneLiveGalleryDevices();
 
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    let body = req.body && typeof req.body === 'object' ? req.body : {};
+    if (typeof req.body === 'string') { try { body = JSON.parse(req.body); } catch { return res.status(400).json({ ok: false, error: 'invalid_heartbeat' }); } }
     const deviceId = clampString(body.deviceId || '', 120);
     if (!deviceId) {
       logObservedRouteResult('/api/device-heartbeat', startedAtMs, 400, 'missing_device_id');
@@ -3765,6 +3770,8 @@ app.post('/api/device-heartbeat', (req, res) => {
     device.deviceName = status.deviceName || device.deviceName || deviceId;
     device.status = status;
     device.recentErrors = recentErrors;
+    if (liveDeviceStore.configured) await liveDeviceStore.save(device);
+    else if (process.env.VERCEL) throw new Error('device_store_unavailable');
 
     logObservedRouteResult('/api/device-heartbeat', startedAtMs, 200, `ok device=${deviceId}`);
     return res.json({ ok: true, deviceId, lastSeenAt: now });
@@ -3805,12 +3812,14 @@ app.post('/api/device-log', (req, res) => {
   }
 });
 
-app.get('/api/devices/live', ensureAdminAuth, (req, res) => {
+app.get('/api/devices/live', ensureAdminAuth, async (req, res) => {
   try {
     pruneLiveGalleryDevices();
 
     const now = Date.now();
-    const devices = Array.from(liveGalleryDevices.values())
+    if (!liveDeviceStore.configured && process.env.VERCEL) throw new Error('device_store_unavailable');
+    const storedDevices = liveDeviceStore.configured ? await liveDeviceStore.list() : Array.from(liveGalleryDevices.values());
+    const devices = storedDevices
       .map((device) => buildLiveGalleryDeviceSummary(device))
       .filter((device) => {
         const lastSeenAtMs = Date.parse(device.lastSeenAt || '') || 0;
@@ -3837,7 +3846,7 @@ app.get('/api/devices/live', ensureAdminAuth, (req, res) => {
     });
   } catch (err) {
     console.error('Error listing live gallery devices:', err);
-    return res.status(500).json({ ok: false, error: 'list_devices_failed' });
+    return res.status(503).json({ ok: false, error: 'list_devices_failed' });
   }
 });
 
@@ -4362,6 +4371,7 @@ app.get('/admin/next-photo', ensureAdminAuth, async (req, res) => {
       empty: false,
       fileId: file.id,
       name: file.name,
+      createdTime: file.createdTime || null,
       photoNumber,    // e.g. 1, 2, 3…
       pendingCount    // total pending in folder
     });
