@@ -28,5 +28,22 @@
   }
   bank.addEventListener('change',()=>{current=bank.value;load();});
   document.getElementById('triviaLeaderboardRefresh').addEventListener('click',load);
+  document.getElementById('triviaLeaderboardReset').addEventListener('click',async event=>{
+    const resetButton=event.currentTarget, bankId=bank.value, selected=bank.selectedOptions[0];
+    if(!bankId || !selected) return;
+    const name=selected.textContent.replace(/ · IN USE$/, '');
+    const confirmation=await window.triviaDialogs.prompt(`Reset all leaderboard scores for "${name}"? This cannot be undone. Type RESET to confirm.`,{title:'Reset Scoreboard',tone:'error',placeholder:'Type RESET',confirmLabel:'Reset',type:'text'});
+    if(confirmation === false || confirmation === null) return;
+    if(confirmation !== 'RESET') { await window.triviaDialogs.alert('Type RESET exactly to reset the scoreboard.',{title:'Reset not confirmed',tone:'error'}); return; }
+    resetButton.disabled=true;
+    try {
+      const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','x-admin-token':localStorage.getItem('lumi_admin_token_v1') || ''},body:JSON.stringify({action:'reset',bankId,confirmation})});
+      const result=await response.json();
+      if(!response.ok || !result.ok) throw new Error(result.message || 'Could not reset the scoreboard.');
+      current=bankId; await load();
+      await window.triviaDialogs.alert(`The scoreboard for "${name}" has been reset.`,{title:'Scoreboard Reset',tone:'success'});
+    } catch(error) { await window.triviaDialogs.alert(error.message || 'Could not reset the scoreboard.',{title:'Reset failed',tone:'error'}); }
+    finally { resetButton.disabled=false; }
+  });
   document.querySelector('[data-trivia-screen="leaderboard"]').addEventListener('click',()=>{current='';load();});
 })();

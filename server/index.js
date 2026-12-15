@@ -2948,7 +2948,6 @@ function ensureAdminAuth(req, res, next) {
 // Forward Trivia controls server-to-server; the shared key stays off browsers.
 app.all(['/admin/trivia/question-banks', '/admin/trivia/appearance', '/admin/trivia/report', '/admin/trivia/leaderboard'], ensureAdminAuth, async (req, res) => {
   if (!['GET', 'POST'].includes(req.method)) return res.status(405).json({ error: 'method_not_allowed' });
-  if (req.path.endsWith('/leaderboard') && req.method !== 'GET') return res.status(405).json({ error: 'method_not_allowed' });
   const base = process.env.TRIVIA_APP_URL;
   const key = process.env.TRIVIA_ADMIN_API_KEY;
   if (!base || !key) return res.status(503).json({ error: 'trivia_not_configured' });
