@@ -8263,11 +8263,16 @@ function hideGlobalLoader() {
       const timestamp = Date.parse(pendingPhotoCreatedAt || "");
       if (!currentFileId || !Number.isFinite(timestamp)) { pendingPhotoAge.hidden = true; return; }
       const minutes = Math.floor(Math.max(0, Date.now() - timestamp) / 60000);
-      const text = minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : minutes < 1440 ? `${Math.floor(minutes / 60)} hr ago` : `${Math.floor(minutes / 1440)} days ago`;
+      let text;
+      if (minutes === 0) text = "Just Now";
+      else if (minutes < 60) text = `${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`;
+      else if (minutes < 120) text = `1 hour and ${minutes - 60} ${(minutes - 60) === 1 ? "minute" : "minutes"} ago`;
+      else if (minutes < 2880) text = `${Math.floor(minutes / 60)} hours ago`;
+      else text = `${Math.floor(minutes / 1440)} days ago`;
       pendingPhotoAge.textContent = `Uploaded ${text}`;
       pendingPhotoAge.hidden = false;
     }
-    setInterval(renderPendingPhotoAge, 60000);
+    setInterval(renderPendingPhotoAge, 1000);
     const photoImg = document.getElementById("photoImg");
     const emptyText = document.getElementById("emptyText");
     const statusPill = document.getElementById("statusPill");

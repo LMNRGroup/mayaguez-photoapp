@@ -32,11 +32,27 @@ test('the approval label updates for each timestamp and hides when unavailable',
   const context = { pendingPhotoAge: label, currentFileId: 'first', pendingPhotoCreatedAt: new Date(Date.now() - 5 * 60000).toISOString(), Date, Number, Math };
   vm.runInNewContext(source.slice(start, end), context);
   context.renderPendingPhotoAge();
-  assert.equal(label.textContent, 'Uploaded 5 min ago');
+  assert.equal(label.textContent, 'Uploaded 5 minutes ago');
   context.pendingPhotoCreatedAt = new Date(Date.now() - 2 * 3600000).toISOString();
   context.renderPendingPhotoAge();
-  assert.equal(label.textContent, 'Uploaded 2 hr ago');
+  assert.equal(label.textContent, 'Uploaded 2 hours ago');
   context.currentFileId = null;
   context.renderPendingPhotoAge();
   assert.equal(label.hidden, true);
+});
+
+test('approval age switches formats at the requested boundaries', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  const start = source.indexOf('    function renderPendingPhotoAge()');
+  const end = source.indexOf('    setInterval(renderPendingPhotoAge', start);
+  const now = Date.parse('2026-01-04T12:00:00.000Z');
+  class FixedDate extends Date { static now() { return now; } }
+  const label = { hidden: true, textContent: '' };
+  const context = { pendingPhotoAge: label, currentFileId: 'test', pendingPhotoCreatedAt: '', Date: FixedDate, Number, Math };
+  vm.runInNewContext(source.slice(start, end), context);
+  for (const [minutes, expected] of [[0, 'Just Now'], [1, '1 minute ago'], [59, '59 minutes ago'], [60, '1 hour and 0 minutes ago'], [61, '1 hour and 1 minute ago'], [119, '1 hour and 59 minutes ago'], [120, '2 hours ago'], [2879, '47 hours ago'], [2880, '2 days ago']]) {
+    context.pendingPhotoCreatedAt = new Date(now - minutes * 60000).toISOString();
+    context.renderPendingPhotoAge();
+    assert.equal(label.textContent, `Uploaded ${expected}`);
+  }
 });
