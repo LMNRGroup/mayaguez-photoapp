@@ -1,9 +1,11 @@
 (() => {
-  const endpoint='https://mayaguez-photoapp.vercel.app/admin/trivia/appearance';
-  const gameOrigin='https://triviamm.luminarapps.com';
+  const local=['localhost','127.0.0.1','::1'].includes(location.hostname);
+  const endpoint=local?'http://127.0.0.1:18813/admin/trivia/appearance':'https://mayaguez-photoapp.vercel.app/admin/trivia/appearance';
+  const gameOrigin=local?'http://localhost:18814':'https://triviamm.luminarapps.com';
   const defaults={start:'#214c24',end:'#132d16',accent:'#f8c14e',titleTop:'MAYAGUEZ',titleBottom:'TRIVIA'};
   const controls={start:document.getElementById('themeStart'),end:document.getElementById('themeEnd'),accent:document.getElementById('themeAccent'),titleTop:document.getElementById('titleTop'),titleBottom:document.getElementById('titleBottom')};
   const frames=[document.getElementById('appearanceFrame'),document.getElementById('appearanceDisplayFrame')],save=document.getElementById('saveAppearance'),status=document.getElementById('appearanceStatus');
+  if(local){frames[0].dataset.src=gameOrigin+'/play';frames[1].dataset.src=gameOrigin+'/';}
   let saved={...defaults},draft={...defaults},loaded=false;
   async function request(data){const token=localStorage.getItem('lumi_admin_token_v1');const response=await fetch(endpoint,{method:data?'POST':'GET',cache:'no-store',headers:{'x-admin-token':token||'',...(data?{'Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})});const body=await response.json();if(!response.ok||!body.ok)throw new Error(body.message||'Appearance unavailable');return body.data.appearance;}
   function send(){frames.forEach(frame=>frame.contentWindow?.postMessage({type:'luminar-preview-theme',...draft},gameOrigin));}

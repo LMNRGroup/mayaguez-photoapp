@@ -2942,8 +2942,9 @@ function ensureAdminAuth(req, res, next) {
 }
 
 // Forward Trivia controls server-to-server; the shared key stays off browsers.
-app.all(['/admin/trivia/question-banks', '/admin/trivia/appearance', '/admin/trivia/report'], ensureAdminAuth, async (req, res) => {
+app.all(['/admin/trivia/question-banks', '/admin/trivia/appearance', '/admin/trivia/report', '/admin/trivia/leaderboard'], ensureAdminAuth, async (req, res) => {
   if (!['GET', 'POST'].includes(req.method)) return res.status(405).json({ error: 'method_not_allowed' });
+  if (req.path.endsWith('/leaderboard') && req.method !== 'GET') return res.status(405).json({ error: 'method_not_allowed' });
   const base = process.env.TRIVIA_APP_URL;
   const key = process.env.TRIVIA_ADMIN_API_KEY;
   if (!base || !key) return res.status(503).json({ error: 'trivia_not_configured' });
@@ -2956,7 +2957,7 @@ app.all(['/admin/trivia/question-banks', '/admin/trivia/appearance', '/admin/tri
   }
   try {
     const isReport = req.path.endsWith('/report');
-    const target = new URL(isReport ? '/api/admin/report' : req.path.endsWith('/appearance') ? '/api/appearance' : '/api/admin/question-banks', base);
+    const target = new URL(isReport ? '/api/admin/report' : req.path.endsWith('/leaderboard') ? '/api/admin/leaderboard' : req.path.endsWith('/appearance') ? '/api/appearance' : '/api/admin/question-banks', base);
     if (req.method === 'GET' && typeof req.query.bankId === 'string') target.searchParams.set('bankId', req.query.bankId);
     const response = await fetch(target, { method: isReport ? 'GET' : req.method, headers: { 'x-trivia-admin-key': key, ...(req.method === 'POST' && !isReport ? { 'Content-Type': 'application/json' } : {}) }, ...(req.method === 'POST' && !isReport ? { body: JSON.stringify(payload) } : {}) });
     const result = await response.json();

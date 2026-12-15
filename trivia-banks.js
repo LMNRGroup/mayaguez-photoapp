@@ -1,5 +1,5 @@
 (() => {
-  const endpoint = 'https://mayaguez-photoapp.vercel.app/admin/trivia/question-banks';
+  const endpoint = ['localhost','127.0.0.1','::1'].includes(location.hostname) ? 'http://127.0.0.1:18813/admin/trivia/question-banks' : 'https://mayaguez-photoapp.vercel.app/admin/trivia/question-banks';
   const list = document.getElementById('questionBankList');
   const status = document.getElementById('questionBankStatus');
   const pageLabel = document.getElementById('questionPage');
@@ -31,11 +31,11 @@
         const label=el('div'); label.append(el('strong','',bank.name),el('div','question-editor-note',`${bank.questions.length} questions${state.activeId === bank.id ? ' · IN USE' : ''}`));
         const actions=el('div','question-editor-actions');
         actions.append(button('OPEN',()=>{selected=bank.id;page=0;slots=Math.max(10,bank.questions.length);render();}));
-        if (state.activeId!==bank.id) actions.append(button('USE',async()=>{try{await post({action:'activate',bankId:bank.id});await load();}catch(e){alert(e.message);}}));
-        actions.append(button('DELETE',async()=>{if(!confirm(`Delete ${bank.name}? This data may not be recoverable.`))return;const password=prompt('Enter your admin password to delete this question bank:');if(password===null)return;try{await post({action:'delete',bankId:bank.id,password});await load();}catch(e){alert(e.message);}}));
+        if (state.activeId!==bank.id) actions.append(button('USE',async()=>{try{await post({action:'activate',bankId:bank.id});await load();}catch(e){await window.triviaDialogs.alert(e.message,{title:'Question Bank',tone:'error'});}}));
+        actions.append(button('DELETE',async()=>{if(!await window.triviaDialogs.confirm(`Delete ${bank.name}? This data may not be recoverable.`,{title:'Delete Question Bank',tone:'error',confirmLabel:'Delete',confirmStyle:'danger'}))return;const password=await window.triviaDialogs.prompt('Enter your admin password to confirm.',{title:'Confirm Deletion',type:'password',confirmLabel:'Continue'});if(typeof password!=='string'||!password)return;try{await post({action:'delete',bankId:bank.id,password});await load();}catch(e){await window.triviaDialogs.alert(e.message,{title:'Question Bank',tone:'error'});}}));
         header.append(label,actions);row.append(header);list.append(row);
       }
-      const create=button('CREATE QUESTION BANK',async()=>{const name=prompt('Name your question bank:');if(name===null)return;try{const bank=await post({action:'create',name});selected=bank.id;page=0;slots=10;await load();}catch(e){alert(e.message);}},'btn-primary question-save');
+      const create=button('CREATE QUESTION BANK',async()=>{const name=await window.triviaDialogs.prompt('Give your new question bank a name.',{title:'Create Question Bank',placeholder:'Enter a name',confirmLabel:'Create Bank'});if(typeof name!=='string')return;if(!name.trim()){await window.triviaDialogs.alert('Enter a name to create a question bank.',{title:'Name Required'});return;}try{const bank=await post({action:'create',name:name.trim()});selected=bank.id;page=0;slots=10;await load();}catch(e){await window.triviaDialogs.alert(e.message,{title:'Question Bank',tone:'error'});}},'btn-primary question-save');
       create.disabled=state.banks.length>=5;list.append(create);return;
     }
     const bank=state.banks.find(item=>item.id===selected);if(!bank){selected=null;render();return;}

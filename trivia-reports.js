@@ -1,5 +1,5 @@
 (() => {
-  const endpoint = 'https://mayaguez-photoapp.vercel.app/admin/trivia/report';
+  const endpoint = ['localhost','127.0.0.1','::1'].includes(location.hostname) ? 'http://127.0.0.1:18813/admin/trivia/report' : 'https://mayaguez-photoapp.vercel.app/admin/trivia/report';
   const preview = document.getElementById('triviaReportPreview');
   const status = document.getElementById('triviaReportStatus');
   const download = document.getElementById('triviaReportDownload');
